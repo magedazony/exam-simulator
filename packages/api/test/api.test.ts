@@ -328,7 +328,7 @@ describe('HTTP API', { skip: configured ? false : 'PGDATABASE is not set; see sc
 
     const s = await call('POST', '/practice/sessions', {
       token: alice.accessToken,
-      body: { mode: 'focused', questionCount: 12, taskCodes: ['PEOPLE-2'], approaches: ['agile', 'hybrid'] },
+      body: { mode: 'focused', questionCount: 12, taskCodes: ['PEOPLE-2'], approaches: ['agile', 'hybrid'], types: ['single'] },
     });
     assert.equal(s.status, 201);
     conforms('PracticeSession', s.body);

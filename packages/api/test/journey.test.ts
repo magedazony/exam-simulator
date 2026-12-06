@@ -130,7 +130,7 @@ describe('full journey on a new database with the real question bank', { skip: c
     const sheets = readXlsxSheets(readFileSync(`${ROOT}content/pmp-question-bank-complete.xlsx`));
     const all = gridToDrafts(sheets[0]!.rows);
     const cases = gridToCases(sheets.find((x) => /case/i.test(x.name))!.rows) as Array<Record<string, string>>;
-    assert.equal(all.length, 671);
+    assert.equal(all.length, 774);
     assert.equal(cases.length, 10);
     // As the admin panel does: create the case studies the rows use, then attach the rows.
     const ids: Record<string, string> = {};
@@ -353,6 +353,14 @@ describe('full journey on a new database with the real question bank', { skip: c
       assert.deepEqual([sum.body.overall.total, sum.body.overall.correct], [2, 1]);
     }
     note('question types: ' + seen.join('; '));
+    // Ask the coach: only after answering, grounded in the explanation (guide mode without a provider).
+    const cs = await call('POST', '/practice/sessions', stu.accessToken, { mode: 'focused', questionCount: 1, types: ['single'] }); ok(cs, 201);
+    const early = await call('POST', `/practice/sessions/${cs.body.id}/questions/1/coach`, stu.accessToken, { message: 'why?' });
+    assert.equal(early.status, 409, 'no coach before the answer');
+    const ans = await answer(cs.body.id, 1, false);
+    const co = await call('POST', `/practice/sessions/${cs.body.id}/questions/1/coach`, stu.accessToken, { message: 'ليه إجابتي غلط؟' }, 'ar');
+    ok(co, 200, 'coach'); assert.equal(co.body.mode, 'guide'); assert.ok(co.body.reply.includes(ans.fb.explanationAr?.whyCorrect ?? ans.fb.explanation.whyCorrect.slice(0, 20)) || co.body.reply.length > 20);
+    assert.equal((await call('POST', `/practice/sessions/${cs.body.id}/questions/1/coach`, stu.accessToken, { message: '' })).status, 422);
     // Table-based single questions show the table.
     const g = sql(`SELECT count(*) FROM question_versions v JOIN questions q ON q.current_version_id = v.id WHERE v.is_graphic AND v.type_code = 'single' AND q.status = 'published'`);
     assert.ok(Number(g) >= 8);

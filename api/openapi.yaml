@@ -279,6 +279,39 @@ paths:
               schema: { $ref: '#/components/schemas/AnswerFeedback' }
         '409': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+  /practice/sessions/{sessionId}/questions/{ordinal}/coach:
+    post:
+      tags: [practice]
+      operationId: askCoach
+      description: After the question is answered, replies to the learner's question from the reviewed explanation (guide mode) or through an optional provider grounded in it (ai mode).
+      parameters:
+        - { $ref: '#/components/parameters/sessionId' }
+        - { $ref: '#/components/parameters/ordinal' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200':
+          description: The coach's reply
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mode, reply, usedToday]
+                properties:
+                  mode: { type: string, enum: [ai, guide] }
+                  reply: { type: string }
+                  usedToday: { type: integer }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
   /practice/sessions/{sessionId}/summary:
     get:
       tags: [practice]

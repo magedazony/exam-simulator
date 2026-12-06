@@ -687,7 +687,22 @@ async function practiceRunView() {
   if (!p.q) { p.q = await api("GET", `/practice/sessions/${p.session.id}/questions/${p.i}`); p.started = Date.now(); }
   const head = `<div class="examhead"><span class="grow">${t("ofq", p.i, p.session.questionCount)}</span>${p.q.taskName ? `<span class="tag">${esc(trName(p.q.taskName))}</span>` : ""}${p.deadline ? `<span class="timer" id="ptimer">${fmt(p.deadline - Date.now())}</span>` : ""}</div><div class="progress"><i style="width:${Math.round(((p.i - 1) / p.session.questionCount) * 100)}%"></i></div>`;
   if (p.fb) {
-    paint(seq, head + feedbackHtml(p.q, p.sel, p.fb) + errorHint(p.fb) + `<button class="primary" id="next">${p.i < p.session.questionCount ? t("next") : t("finish")}</button>`);
+    const ar = S.lang === "ar";
+    const coachBox = `<details id="coach" style="margin:8px 0"><summary style="cursor:pointer;color:var(--primary);font-weight:600">💬 ${ar ? "اسأل المدرب عن السؤال ده" : "Ask the coach about this question"}</summary><div id="coachlog" style="margin-top:8px"></div><div class="row" style="gap:6px;margin-top:6px"><input id="coachq" maxlength="500" style="flex:1" placeholder="${ar ? "مثلًا: ليه إجابتي غلط؟" : "e.g. Why is my answer wrong?"}"><button class="btn small" id="coachsend">${ar ? "إرسال" : "Send"}</button></div><p class="muted" style="font-size:12px">${ar ? "الردود مبنية على شرح السؤال المراجَع فقط." : "Replies are based only on this question's reviewed explanation."}</p></details>`;
+    paint(seq, head + feedbackHtml(p.q, p.sel, p.fb) + errorHint(p.fb) + coachBox + `<button class="primary" id="next">${p.i < p.session.questionCount ? t("next") : t("finish")}</button>`);
+    const sendCoach = async () => {
+      const inp = $("#coachq"), log = $("#coachlog"), msg = inp.value.trim();
+      if (!msg) return;
+      inp.value = ""; $("#coachsend").disabled = true;
+      log.insertAdjacentHTML("beforeend", `<p style="font-size:14px"><b>${ar ? "أنت" : "You"}:</b> ${esc(msg)}</p>`);
+      try {
+        const r = await api("POST", `/practice/sessions/${p.session.id}/questions/${p.i}/coach`, { message: msg });
+        log.insertAdjacentHTML("beforeend", `<div class="msg info" style="font-size:14px;white-space:pre-line">${esc(r.reply)}</div>`);
+      } catch (e) { log.insertAdjacentHTML("beforeend", `<p class="msg err" style="font-size:13px">${esc(errText(e))}</p>`); }
+      $("#coachsend").disabled = false;
+    };
+    $("#coachsend").onclick = sendCoach;
+    $("#coachq").onkeydown = (e) => { if (e.key === "Enter") sendCoach(); };
     bindReport();
     $("#next").onclick = () => { p.i++; p.q = null; p.sel = []; p.fb = null; render(); };
   } else {

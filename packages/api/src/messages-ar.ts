@@ -6,6 +6,9 @@
 
 export const AR_MESSAGES: Record<string, string> = {
   // study tools, coach, billing restore, certificates
+  'must be 1–500 characters': 'يجب أن يكون من 1 إلى 500 حرف',
+  'Answer the question first, then ask the coach': 'أجب عن السؤال أولًا، ثم اسأل المدرب',
+  'You have reached the daily coach limit. Try again tomorrow.': 'وصلت للحد اليومي لأسئلة المدرب. حاول مرة أخرى غدًا.',
   'must be a non-empty array of error records': 'يجب أن تكون قائمة غير فارغة من سجلات الأخطاء',
   'must be 1–2000 characters': 'يجب أن يكون من 1 إلى 2000 حرف',
   'must be general, approach, eliminate, or explain': 'يجب أن يكون general أو approach أو eliminate أو explain',

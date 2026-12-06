@@ -109,6 +109,10 @@ export function loadSettings(env: Record<string, string | undefined>): ServerSet
   const bunnyLib = (env.BUNNY_LIBRARY_ID ?? '').trim(), bunnyKey = (env.BUNNY_TOKEN_KEY ?? '').trim();
   if ((bunnyLib === '') !== (bunnyKey === '')) problems.push('BUNNY_LIBRARY_ID and BUNNY_TOKEN_KEY go together');
   if (bunnyLib) app.bunny = { libraryId: bunnyLib, tokenKey: bunnyKey };
+  // "Ask the coach" with an OpenAI-compatible provider (optional; free guide mode without it).
+  const coachUrl = url('AI_COACH_URL'), coachKey = (env.AI_COACH_KEY ?? '').trim(), coachModel = (env.AI_COACH_MODEL ?? '').trim();
+  if ([coachUrl, coachKey, coachModel].some(Boolean) && ![coachUrl, coachKey, coachModel].every(Boolean)) problems.push('AI_COACH_URL, AI_COACH_KEY and AI_COACH_MODEL go together');
+  if (coachUrl && coachKey && coachModel) app.coach = { url: coachUrl, key: coachKey, model: coachModel };
   app.publicUrl = publicUrl;
   if (production && (!app.site.termsUrl || !app.site.privacyUrl)) problems.push('TERMS_URL and PRIVACY_URL are required in production: candidates must be able to read what they accept');
 

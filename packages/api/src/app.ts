@@ -13,6 +13,8 @@ import { MockExamError } from '../../exam-store/src/service.ts';
 import type { MockExamService } from '../../exam-store/src/service.ts';
 import { adminRoutes } from './admin.ts';
 import { courseRoutes } from './course.ts';
+import { coachReply } from './coach.ts';
+import type { CoachConfig } from './coach.ts';
 import { AdminError, EmailTakenError, NoQuestionsMatchError } from './api-store.ts';
 import { BillingNotConfiguredError, notConfiguredVerifier } from './billing.ts';
 import { toArabic } from './messages-ar.ts';
@@ -72,6 +74,8 @@ export interface AppConfig {
   site: { termsUrl: string; privacyUrl: string; supportEmail: string };
   /** Bunny Stream library for protected course videos. Empty when not used. */
   bunny?: { libraryId: string; tokenKey: string };
+  /** Optional OpenAI-compatible provider for "Ask the coach". Without it the coach answers from the reviewed explanation. */
+  coach?: CoachConfig;
   /** The public address of the site, for certificate links. */
   publicUrl?: string;
 }
@@ -934,6 +938,29 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
     let errorType: string | null = null;
     try { errorType = await store.recordAnswerError(c.claims.sub, item.question.versionId, selected, score.correct, timeMs, 'practice'); } catch (e) { console.error('error analysis failed', e); }
     return { status: 200, body: { ...await feedback(item.question, score.correct, c.claims.sub, c.language), errorType } };
+  });
+
+  // Ask the coach about a question already answered: grounded in its reviewed explanation.
+  const coachUse = new Map<string, { day: string; n: number }>();
+  add('POST', '/practice/sessions/:sessionId/questions/:ordinal/coach', async (c) => {
+    const ordinal = int(c.params.ordinal, 1, 100);
+    const sessionId = uuid(c.params.sessionId);
+    const message = typeof c.body.message === 'string' ? c.body.message.trim() : '';
+    if (message.length < 1 || message.length > 500) throw invalid('message', 'must be 1–500 characters');
+    const item = await store.practiceItem(sessionId, c.claims.sub, ordinal);
+    if (!item) throw notFound();
+    if (!item.answered) throw new HttpError(409, 'not_answered', 'Answer the question first, then ask the coach');
+    const day = iso().slice(0, 10);
+    const used = coachUse.get(c.claims.sub);
+    const n = used && used.day === day ? used.n : 0;
+    if (n >= 30) throw new HttpError(429, 'coach_limit', 'You have reached the daily coach limit. Try again tomorrow.');
+    coachUse.set(c.claims.sub, { day, n: n + 1 });
+    const language = c.language === 'ar' ? 'ar' : 'en';
+    const [explanation, explanationAr] = await Promise.all([store.explanation(item.question.versionId, 'en'), store.explanation(item.question.versionId, 'ar')]);
+    const selected = item.response ?? [];
+    const correct = scoreQuestion(item.question, selected, false).correct;
+    const r = await coachReply(config.coach ?? null, { question: item.question, selected, correct, explanation, explanationAr, message, language });
+    return { status: 200, body: { ...r, usedToday: n + 1 } };
   });
 
   add('GET', '/practice/sessions/:sessionId/summary', async (c) => {

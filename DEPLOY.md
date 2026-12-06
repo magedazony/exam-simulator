@@ -311,3 +311,19 @@ Lessons are added in the admin panel (Recorded course). Each lesson's video can 
 - **No video**: slides or text only.
 
 Slides are a PDF up to 20 MB, stored in the database, or a link (for example a shared Google Drive PDF). On a free database, prefer links or small PDFs: the free Neon plan has limited storage.
+
+## Ask the coach (optional AI)
+
+After a practice answer, candidates can ask the coach about that question. With no settings, the
+coach replies from the question's reviewed explanation and option rationales (free, no outside
+service). To use a language model instead, set all three on the server; the model only receives
+the question, the candidate's answer and the approved explanation, and any error falls back to the
+free replies:
+
+- `AI_COACH_URL`: an OpenAI-compatible base address ending before `/chat/completions`
+  (for example a provider's `.../v1` or `.../openai` endpoint)
+- `AI_COACH_KEY`: the provider's API key (set it yourself in the Render dashboard; never commit it)
+- `AI_COACH_MODEL`: the model name
+
+Each candidate can ask up to 30 coach questions a day. Some providers offer a free tier with
+limits; check the provider's current terms before relying on it.
