@@ -326,6 +326,44 @@ paths:
               schema: { $ref: '#/components/schemas/PracticeSummary' }
         '404': { $ref: '#/components/responses/Problem' }
 
+  /case-studies:
+    get:
+      tags: [practice]
+      operationId: listCaseStudies
+      responses:
+        '200': { description: Published case studies with a short scenario preview }
+  /case-studies/{caseId}:
+    get:
+      tags: [practice]
+      operationId: getCaseStudy
+      description: The scenario, exhibits and questions of a published case study, without keys or rationales.
+      parameters:
+        - { name: caseId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The case study }
+        '404': { $ref: '#/components/responses/Problem' }
+  /case-studies/{caseId}/questions/{versionId}/answer:
+    post:
+      tags: [practice]
+      operationId: answerCaseQuestion
+      description: Grades one case-study question on the server and returns the explanation.
+      parameters:
+        - { name: caseId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: versionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AnswerRequest' }
+      responses:
+        '200':
+          description: Result and explanation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AnswerFeedback' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+
   /exams/attempts:
     get:
       tags: [exams]

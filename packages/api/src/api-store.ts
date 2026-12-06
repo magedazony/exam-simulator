@@ -880,12 +880,17 @@ export class ApiStore extends PsqlStore {
     return await this.one(`SELECT case_set_json(${lit.uuid(caseId)});`);
   }
 
+  /** One question of a published case study, with its key, for grading on the server. */
+  async caseQuestion(caseId: string, versionId: string): Promise<Question | null> {
+    return await this.one<Question>(`SELECT case_question(${lit.uuid(caseId)}, ${lit.uuid(versionId)});`);
+  }
+
   /** List published case studies. */
   async listCaseSets(limit: number): Promise<Array<Record<string, unknown>>> {
     return (await this.one<Array<Record<string, unknown>>>(
       `SELECT coalesce(jsonb_agg(jsonb_build_object(
         'id', cs.id, 'publicCode', cs.public_code, 'title', cs.title, 'titleAr', cs.title_ar,
-        'language', cs.language, 'questionCount',
+        'language', cs.language, 'scenario', left(cs.scenario, 220), 'scenarioAr', left(coalesce(cs.scenario_ar, ''), 220), 'questionCount',
         (SELECT count(*) FROM question_versions qv WHERE qv.case_study_id = cs.id AND qv.workflow_state = 'published')
       ) ORDER BY cs.created_at DESC), '[]'::jsonb)
       FROM case_studies cs WHERE cs.status = 'published'

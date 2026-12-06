@@ -366,6 +366,23 @@ describe('full journey on a new database with the real question bank', { skip: c
     assert.ok(Number(g) >= 8);
   });
 
+  it('lets a candidate practise a published case study, graded on the server', async () => {
+    const list = await call('GET', '/case-studies?limit=50', stu.accessToken); ok(list);
+    assert.equal(list.body.items.length, 10);
+    const pick = list.body.items[0];
+    assert.ok(pick.questionCount >= 2 && pick.scenario.length > 0);
+    const cs = await call('GET', `/case-studies/${pick.id}`, stu.accessToken, undefined, 'ar'); ok(cs, 200, 'case opens');
+    assert.equal(cs.body.questions.length, pick.questionCount);
+    assert.ok(cs.body.scenarioAr.length > 0, 'Arabic scenario');
+    assert.ok(!/isCorrect|rationale|correctOption|explanation/i.test(JSON.stringify(cs.body.questions)), 'no key before answering');
+    const q = cs.body.questions[0];
+    const key = correctAnswer((await store.caseQuestion(pick.id, q.versionId))!);
+    const fb = await call('POST', `/case-studies/${pick.id}/questions/${q.versionId}/answer`, stu.accessToken, { selectedOptionIds: key, timeSpentMs: 30_000 });
+    ok(fb, 200, 'case answer'); conforms('AnswerFeedback', fb.body); assert.equal(fb.body.correct, true);
+    assert.equal((await call('POST', `/case-studies/${pick.id}/questions/00000000-0000-4000-8000-00000000ffff/answer`, stu.accessToken, { selectedOptionIds: key })).status, 404);
+    assert.equal((await call('GET', '/case-studies/00000000-0000-4000-8000-00000000ffff', stu.accessToken)).status, 404);
+  });
+
   it('serves every practice mode', async () => {
     const res: string[] = [];
     // Some history first, so weak areas, wrong-only and adaptive have data.

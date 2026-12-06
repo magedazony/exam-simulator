@@ -1431,48 +1431,50 @@ async function caseStudiesView() {
     <div style="display:flex;flex-direction:column;gap:12px">
     ${items.map((cs) => `<div class="card" style="cursor:pointer" data-csid="${esc(cs.id)}">
       <h2>${esc(S.lang === "ar" && cs.titleAr ? cs.titleAr : cs.title || "")}</h2>
-      <p class="muted" style="font-size:14px">${esc(S.lang === "ar" && cs.descriptionAr ? cs.descriptionAr : cs.description || "")}</p>
+      <p class="muted" style="font-size:14px">${esc((S.lang === "ar" && cs.scenarioAr ? cs.scenarioAr : cs.scenario || "") + "…")}</p>
       <div class="row"><span class="tag">${cs.questionCount || 0} ${S.lang === "ar" ? "أسئلة" : "questions"}</span>${cs.domainCode ? `<span class="tag">${esc(domainName(cs.domainCode) || cs.domainCode)}</span>` : ""}</div>
     </div>`).join("")}
     </div>`);
-  document.querySelectorAll("[data-csid]").forEach((card) => (card.onclick = () => location.hash = "#case-study/" + card.dataset.csid));
+  document.querySelectorAll("[data-csid]").forEach((card) => (card.onclick = () => { S.cs = null; location.hash = "#case-study/" + card.dataset.csid; }));
 }
 
 async function caseStudyView(id) {
   const seq = S.seq;
-  shell(`<p class="muted">⏳</p>`);
-  const cs = await api("GET", "/case-studies/" + id).catch(() => null);
-  if (!cs) { paint(seq, `<p class="msg err">${S.lang === "ar" ? "دراسة الحالة غير موجودة." : "Case study not found."}</p>`); return; }
-  const title = S.lang === "ar" && cs.titleAr ? cs.titleAr : cs.title || "";
-  const desc = S.lang === "ar" && cs.descriptionAr ? cs.descriptionAr : cs.description || "";
-  const questions = cs.questions || [];
-  paint(seq, `<a class="btn small" href="#case-studies" style="margin-bottom:4px">← ${S.lang === "ar" ? "العودة" : "Back"}</a>
-    <h1>${esc(title)}</h1>
-    ${desc ? `<div class="card"><p>${esc(desc)}</p></div>` : ""}
-    ${cs.exhibit ? `<div class="card" style="font-size:14px;border-left:3px solid var(--primary)"><p><strong>${S.lang === "ar" ? "معلومات المشروع:" : "Project info:"}</strong></p><p>${esc(cs.exhibit)}</p></div>` : ""}
-    <div style="display:flex;flex-direction:column;gap:14px">
-    ${questions.map((q, idx) => {
-      const stem = S.lang === "ar" && q.stemAr ? q.stemAr : q.stem || "";
-      return `<div class="card"><p style="font-weight:600;margin-bottom:8px">${idx + 1}. ${esc(stem)}</p>
-        ${(q.options || []).map((o) => `<div class="opt" style="padding:8px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;cursor:pointer" data-copt="${esc(o.id)}" data-cq="${esc(q.id)}">${esc(S.lang === "ar" && o.textAr ? o.textAr : o.text || "")}</div>`).join("")}
-        <div id="cfb-${esc(q.id)}" style="margin-top:6px"></div>
-      </div>`;
-    }).join("")}
-    </div>`);
-  // Bind case study question options (self-contained, no session)
-  document.querySelectorAll("[data-copt]").forEach((opt) => (opt.onclick = async () => {
-    const qid = opt.dataset.cq, oid = opt.dataset.copt;
-    const q = questions.find((x) => x.id === qid); if (!q) return;
-    const correct = (q.correctOptionIds || [q.correctOptionId]).filter(Boolean);
-    const isRight = correct.includes(oid);
-    document.querySelectorAll(`[data-cq="${qid}"]`).forEach((o) => {
-      o.style.background = "";
-      if (correct.includes(o.dataset.copt)) o.style.background = "var(--good-soft)";
-      else if (o.dataset.copt === oid && !isRight) o.style.background = "var(--bad-soft)";
-    });
-    const fbEl = document.getElementById("cfb-" + qid);
-    if (fbEl) fbEl.innerHTML = `<p class="msg ${isRight ? "ok" : "err"}" style="font-size:13px">${isRight ? (S.lang === "ar" ? "✓ صحيح" : "✓ Correct") : (S.lang === "ar" ? "✗ خطأ" : "✗ Incorrect")}${q.explanation ? " — " + esc(S.lang === "ar" && q.explanationAr ? q.explanationAr : q.explanation) : ""}</p>`;
-  }));
+  const ar = S.lang === "ar";
+  if (!S.cs || S.cs.cs.id !== id) {
+    shell(`<p class="muted">⏳</p>`);
+    const cs = await api("GET", "/case-studies/" + id).catch(() => null);
+    if (!cs) { paint(seq, `<a class="btn small" href="#case-studies">← ${ar ? "العودة" : "Back"}</a><p class="msg err">${ar ? "دراسة الحالة غير موجودة." : "Case study not found."}</p>`); return; }
+    S.cs = { cs, i: 0, sel: [], fb: null, started: Date.now(), right: 0 };
+  }
+  const st = S.cs, cs = st.cs, qs = cs.questions || [];
+  const title = ar && cs.titleAr ? cs.titleAr : cs.title || "";
+  const scen = `<details class="case" open><summary>${t("scenario")}: <span class="content">${esc(title)}</span></summary><div class="content" style="margin-top:8px"><p class="stem">${esc(cs.scenario || "")}</p>${cs.scenarioAr ? `<p class="stem" dir="rtl" lang="ar">${esc(cs.scenarioAr)}</p>` : ""}${(cs.exhibits || []).map(exhibitHtml).join("")}</div></details>`;
+  const back = `<a class="btn small" href="#case-studies" style="margin-bottom:4px">← ${ar ? "العودة" : "Back"}</a>`;
+  if (!qs.length) { paint(seq, back + `<h1>${esc(title)}</h1>` + scen + `<p class="muted">${ar ? "لا توجد أسئلة منشورة لهذه الحالة بعد." : "This case has no published questions yet."}</p>`); return; }
+  if (st.i >= qs.length) {
+    paint(seq, back + `<h1>${esc(title)}</h1><div class="card"><span class="big">${st.right} / ${qs.length}</span></div><button class="primary" id="again">${ar ? "حلها تاني" : "Try again"}</button>`);
+    $("#again").onclick = () => { S.cs = null; render(); };
+    return;
+  }
+  const q = qs[st.i];
+  const head = `<div class="examhead"><span class="grow">${t("ofq", st.i + 1, qs.length)}</span></div><div class="progress"><i style="width:${Math.round((st.i / qs.length) * 100)}%"></i></div>`;
+  if (st.fb) {
+    paint(seq, back + head + scen + feedbackHtml(q, st.sel, st.fb) + errorHint(st.fb) + `<button class="primary" id="next">${st.i + 1 < qs.length ? t("next") : t("finish")}</button>`);
+    bindReport();
+    $("#next").onclick = () => { st.i++; st.sel = []; st.fb = null; st.started = Date.now(); render(); };
+    return;
+  }
+  paint(seq, back + head + scen + questionHtml(q, st.sel, false) + `<button class="primary" id="check"${st.sel.length || q.type === "ordering" ? "" : " disabled"}>${t("check")}</button><div id="msg"></div>`);
+  bindOptions(q, st.sel, (sel) => { st.sel = sel; $("#check").disabled = sel.length === 0 && q.type !== "ordering"; });
+  $("#check").onclick = async () => {
+    try {
+      if (q.type === "ordering" && st.sel.length === 0) st.sel = shownOrder();
+      st.fb = await api("POST", `/case-studies/${cs.id}/questions/${q.versionId}/answer`, { selectedOptionIds: st.sel, timeSpentMs: Date.now() - st.started });
+      if (st.fb.correct) st.right++;
+      render();
+    } catch (e) { $("#msg").innerHTML = `<p class="msg err">${esc(errText(e))}</p>`; }
+  };
 }
 
 // ------------------------------------------------------------ study plan view

@@ -679,9 +679,27 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
 
   /** GET /case-studies/:caseId — get case set with questions */
   add('GET', '/case-studies/:caseId', async (c) => {
-    const cs = await store.caseSet(uuid(c.params.caseId));
+    const cs = await store.caseSet(uuid(c.params.caseId)) as (Record<string, unknown> & { questions: Question[]; exhibits: unknown }) | null;
     if (!cs) throw notFound();
-    return { status: 200, body: cs };
+    // Keys and rationales stay on the server; answers are graded by the route below.
+    const questions = cs.questions.map((q, i) => ({ ...candidate(q, i + 1, null), versionId: q.versionId }));
+    return { status: 200, body: { ...cs, exhibits: present(cs.exhibits as never), questions } };
+  });
+
+  /** POST /case-studies/:caseId/questions/:versionId/answer — grade one case question. */
+  add('POST', '/case-studies/:caseId/questions/:versionId/answer', async (c) => {
+    const selected = stringList(c.body, 'selectedOptionIds', 10);
+    if (selected.length === 0) throw invalid('selectedOptionIds', 'select at least one option');
+    const timeMs = typeof c.body.timeSpentMs === 'number' && Number.isInteger(c.body.timeSpentMs) && c.body.timeSpentMs >= 0
+      ? Math.min(c.body.timeSpentMs, 3_600_000) : 0;
+    const q = await store.caseQuestion(uuid(c.params.caseId), uuid(c.params.versionId));
+    if (!q) throw notFound();
+    validSelection(q, selected);
+    const score = scoreQuestion(q, selected, false);
+    if (q.taskId) await store.recordAdaptiveResponse(c.claims.sub, q.id, q.taskId, score.correct, 'practice').catch((e) => console.error('learning failed', e));
+    let errorType: string | null = null;
+    try { errorType = await store.recordAnswerError(c.claims.sub, q.versionId, selected, score.correct, timeMs, 'practice'); } catch (e) { console.error('error analysis failed', e); }
+    return { status: 200, body: { ...await feedback(q, score.correct, c.claims.sub, c.language), errorType } };
   });
 
   // ------------------------------------------------------------ AI coach

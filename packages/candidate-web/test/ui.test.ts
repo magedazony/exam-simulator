@@ -138,6 +138,21 @@ describe('candidate app in a browser', { skip: configured ? false : 'PGDATABASE 
     assert.equal(store.query(`SELECT count(*) FROM question_reports WHERE comment LIKE 'Options A and C%';`), '1');
   });
 
+  it('practises a case study: the scenario stays on top and each answer is graded with its explanation', async () => {
+    await page.goto(base + '/app#case-studies');
+    await page.waitForSelector('[data-csid]');
+    await page.click('[data-csid]');
+    await page.waitForSelector('details.case[open]:has-text("Synthetic scenario")');
+    assert.match(await page.textContent('.examhead'), /Question 1 of/);
+    await pickFirstOption();
+    await page.click('#check');
+    await page.waitForSelector('.verdict');
+    await page.waitForSelector('h2:has-text("Why")');
+    assert.match(await page.textContent('details.case'), /Synthetic scenario/);
+    await page.click('#next');
+    await page.waitForSelector('text=Question 2 of');
+  });
+
   it('switches to Arabic with a right-to-left layout while question text stays left to right', async () => {
     await page.click('[data-act=lang]');
     await page.waitForSelector('nav a:has-text("الرئيسية")');
