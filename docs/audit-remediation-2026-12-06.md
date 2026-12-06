@@ -27,7 +27,7 @@ Chrome for browser suites. Nothing here touched Render, Neon, secrets, domains o
 | D-2 | Blueprint 20/20 dry run on the real bank | journey.test.ts | — | Asserted 20 attempted, 20 valid. | `cd packages/api && npm test` | `{"attempted":20,"valid":20,"violations":[]}` | PASS (no per-dimension distribution printed) |
 | D-3 | Official vs house rules | README.md (existing section) | Already tagged in the blueprint (`source: official/house`). Section size 20 case questions, 80/80, break clock are house settings. | — | — | — | DONE; official PMI documents NOT re-verified |
 | E-1 | README / DEPLOY stale | README.md, DEPLOY.md | Said there was no real content; old counts. | Current-state table, counts, test totals, payment and mobile state, safe import, trial → production checklist. | — | — | DONE |
-| E-2 | CI | .github/workflows/tests.yml | No test workflow. | Five suites on Node 22.x + PostgreSQL 16, logs kept as artifacts. | runs on push | see the Actions tab | PENDING first run |
+| E-2 | CI | .github/workflows/tests.yml | No test workflow. | Five suites on Node 22.x + PostgreSQL 16, logs kept as artifacts. | runs on push | all five jobs green: https://github.com/magedazony/exam-simulator/actions/runs/47656692013 | PASS |
 
 Full local run on this branch:
 
