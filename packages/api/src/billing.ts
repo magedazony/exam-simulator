@@ -20,6 +20,8 @@ export interface StoreVerifier {
    * and consumes it so the same pass can be bought again later.
    */
   complete?(platform: 'apple' | 'google', productId: string, purchaseToken: string): Promise<void>;
+  /** Which stores this verifier can check. Without it, only Google is assumed. */
+  supports?(platform: 'apple' | 'google'): boolean;
 }
 
 export class BillingNotConfiguredError extends Error {

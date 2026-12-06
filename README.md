@@ -1,4 +1,4 @@
-# PMP Exam Simulator: Increments 1 to 16
+# Exam Simulator (PMP preparation)
 
 **To deploy for real users, follow [DEPLOY.md](DEPLOY.md). To publish the web app and the Android app, follow [PUBLISH.md](PUBLISH.md).**
 
@@ -6,12 +6,22 @@ Independent exam-preparation software. Not affiliated with or endorsed by the
 Project Management Institute. PMP is a registered mark of the Project
 Management Institute, Inc.
 
-These increments contain the core of the Exams module: the rules that build,
-run and score an exam, the database that stores it, the service that joins
-the two, the API contract, a working HTTP server for candidates and for staff
-(authoring, review, import, blueprint versions, two-factor sign-in), and a
-working admin panel and a working candidate web app, both tested in a real
-browser. There is still no native mobile app and no real question content.
+A bilingual (English / Arabic) exam simulator: candidate web app (installable
+PWA, Android wrapper in `android/`), admin panel, HTTP API and PostgreSQL
+database. It has practice in seven modes, a 180-question mock exam, case-study
+practice, adaptive learning and error analysis, a recorded course with
+certificates, plans and access codes, and Google Play purchase verification.
+
+## Current state (6 December 2026)
+
+| Area | State |
+|---|---|
+| Question bank | `content/pmp-question-bank-complete.xlsx`: 774 questions (single 667, multiple 44, numeric 20, matching 17, ordering 14, hotspot 12) and 10 case studies with 38 linked questions. 633 rows are AI-assisted and **need subject-matter and Arabic language review** before real candidates see them. A full import into an empty database is tested (774 valid, 0 invalid, every question gets its own code). What a live database holds depends on what was imported there. |
+| Trial site | Render free web service + Neon free database, from `render.yaml`: development mode, emails printed to the log, demo content. For showing and trying only, not for paying candidates. See DEPLOY.md for a production setup. |
+| Payments | Google Play one-time passes (products API, acknowledged and consumed after the grant). Restore re-checks the token with Google. Apple purchases are refused until an App Store server verifier exists. No web card payments, no refund/revocation notifications yet. |
+| Mobile | PWA + Android Trusted Web Activity wrapper. No native Flutter app (decided: one web code base). iOS not built. |
+| AI | "Ask the coach" answers from the reviewed explanation for free; an OpenAI-compatible provider is optional (`AI_COACH_*`). |
+| Tests | 205 automated tests (48 engine, 25 database, 99 API including the journey on the real bank, 17 admin browser, 16 candidate browser); GitHub Actions workflow `Tests` runs them on Node 22.x with PostgreSQL 16. |
 
 ## See it running on your computer
 
@@ -90,24 +100,23 @@ Requires Node.js 22.18 or newer (runs TypeScript directly) and, for the
 integration tests, PostgreSQL 16 binaries. No install step.
 
 ```
-cd packages/exam-engine && npm test      # 44 tests, about 20 seconds
+cd packages/exam-engine && npm test      # 48 tests
 
-eval "$(scripts/pg-temp.sh start)"       # throwaway database on port 5545
-cd packages/exam-store && npm test       # 12 database-client tests and 13 integration tests
+eval "$(scripts/pg-temp.sh start)"       # throwaway database on port 5545; use a fresh one per suite
+cd packages/exam-store && npm test       # 25 database tests
+eval "$(scripts/pg-temp.sh start)"
+cd packages/api && npm test              # 99 tests: Excel, SMTP, Arabic messages, coach, Google Play, HTTP, admin, production rehearsal, journey on the real bank
+eval "$(scripts/pg-temp.sh start)"
+cd packages/admin-web && npm test        # 17 browser tests (Playwright + Chrome)
+eval "$(scripts/pg-temp.sh start)"
+cd packages/candidate-web && npm test    # 16 browser tests
 scripts/pg-temp.sh stop
-
-eval "$(scripts/pg-temp.sh start)"
-cd packages/api && npm test              # 71 tests: Excel reader, SMTP, Arabic messages, Google Play, HTTP, production rehearsal (candidate and staff), about 60 seconds
-eval "$(scripts/pg-temp.sh start)"
-cd packages/admin-web && npm test        # 15 browser tests, including the Arabic panel and both starter-draft imports, needs Playwright and Chrome
-eval "$(scripts/pg-temp.sh start)"
-cd packages/candidate-web && npm test    # 12 browser tests: phone screen, offline start, Google Play purchase
 TOKEN_SECRET="$(openssl rand -hex 32)" node packages/api/src/server.ts   # :8080 — candidate app at /app, admin panel at /admin (emails printed to the console)
 
 python3 api/check_contract.py api/openapi.yaml   # needs PyYAML
 ```
 
-Total: 168 automated tests (44 engine, 12 database client, 13 database integration, 4 Excel reader, 5 SMTP, 2 message catalogue, 4 Google Play, 49 HTTP, 8 production rehearsal, 27 browser).
+Total: 205 automated tests (6 December 2026). Never run two suites on the same database at once.
 
 `npm run typecheck` in either package needs TypeScript 5.8+. In exam-store it
 covers `ports.ts` and `service.ts`; `psql-store.ts` also needs `@types/node`.
@@ -408,10 +417,14 @@ Candidate app in a browser (7 tests, headless Chrome)
 
 ## Not yet done
 
-- No real question content exists. The bank is synthetic metadata.
+- The question bank (774 rows) is real content but mostly AI-assisted: it
+  needs subject-matter and Arabic language review before launch. The tests
+  still use the synthetic bank in `db/seed/` plus the real bank in the
+  journey test.
 - The admin panel was tested in Chrome only. Error messages that come from
   the server (validation details, workflow refusals) are still in English
-  in the Arabic panel. Excel import reads the first sheet only and ignores
+  in the Arabic panel. Excel import reads the Questions sheet and the Case
+  studies sheet (other sheets are notes) and ignores
   formulas' logic (it uses the last value Excel saved); old .xls files must
   be saved as .xlsx.
 - Images are stored in the database. At scale they should move to object
@@ -430,12 +443,14 @@ Candidate app in a browser (7 tests, headless Chrome)
 - The candidate app was tested in Chrome, on a desktop window and on a
   390 x 844 phone viewport (no sideways scrolling, 44 px touch targets).
   Real phones, Safari and Firefox, and screen readers still need testing.
-- Store purchases are not verified yet: that needs App Store Connect and
-  Google Play Console accounts, products and server credentials. Store rules
-  on selling digital access outside in-app purchase (access codes sold for
-  money, web checkout) differ by store and country and must be checked
-  before launch. Refunds and store notifications (revocations) are not
-  handled yet. No web card payments.
+- Google Play purchases are verified on the server (one-time passes with
+  the products API); restore re-verifies the token. Not done: Apple App Store
+  verification (Apple purchases are refused), Google real-time developer
+  notifications and voided-purchase checks (refunds and revocations do not
+  remove access yet), web card payments. A grant whose store confirmation
+  failed is listed at `GET /admin/billing/pending-completions` until a retry
+  succeeds. Store rules on selling access outside in-app purchase differ by
+  store and country and must be checked before launch.
 - Prices are flat per region. Taxes, promotional prices and currency
   display rules for each store still need decisions.
 - The database client is new code. It is tested against PostgreSQL 16 here,

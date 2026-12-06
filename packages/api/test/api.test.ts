@@ -498,10 +498,14 @@ describe('HTTP API', { skip: configured ? false : 'PGDATABASE is not set; see sc
     assert.equal((await call('POST', '/billing/purchases', { token: alice.accessToken, body: { platform: 'web', productId: 'test.pass30.eg', purchaseToken: 'x' } })).status, 422);
   });
 
-  it('grants a verified store purchase once, refuses it to another account, and reports a failed completion', async () => {
+  it('grants a verified store purchase once, refuses forged, pending, wrong-product and cross-account tokens, restores only through the store, and reconciles a failed completion', async () => {
     let failComplete = false;
     const verifier = {
-      async verify(_p: string, productId: string, token: string) { return token.startsWith('ok-') ? { transactionId: `GPA.${token}`, productId } : null; },
+      async verify(_p: string, productId: string, token: string) {
+        if (token.startsWith('down-')) throw new Error('timeout');
+        if (token.startsWith('other-')) return { transactionId: `GPA.${token}`, productId: 'some.other.product' };
+        return token.startsWith('ok-') ? { transactionId: `GPA.${token}`, productId } : null;
+      },
       async complete() { if (failComplete) throw new Error('google down'); },
     };
     const errors: string[] = [];
@@ -518,12 +522,38 @@ describe('HTTP API', { skip: configured ? false : 'PGDATABASE is not set; see sc
     assert.equal(stolen.status, 409);
     assert.equal(stolen.body.code, 'purchase_already_used');
     assert.equal((await buy('', alice.accessToken, 'forged')).body.code, 'purchase_not_valid');
+    // Pending, canceled, expired or unknown tokens: the store does not confirm them.
+    for (const t of ['pending-1', 'canceled-1', 'expired-1']) assert.equal((await buy('', alice.accessToken, t)).body.code, 'purchase_not_valid', t);
+    // A product the store reports differently from the one requested.
+    assert.equal((await buy('', alice.accessToken, 'other-1')).body.code, 'purchase_not_valid', 'wrong product');
+    // Google unreachable: a clear, retryable error, nothing granted.
+    assert.equal((await buy('', alice.accessToken, 'down-1')).body.code, 'store_unavailable');
+    // Apple stays off until an App Store verifier exists.
+    const apple = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${alice.accessToken}` }, body: JSON.stringify({ platform: 'apple', productId: 'test.pass30.eg', purchaseToken: 'ok-apple' }) });
+    assert.equal(apple.status, 503);
+    // Restore re-verifies with the store: a bare identifier gives nothing, the buyer gets the pass back, nobody else does.
+    const restoreUrl = url.replace('/purchases', '/restore');
+    const restore = (who: string, body: Json) => fetch(restoreUrl, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${who}` }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, body: await r.json() as Json }));
+    assert.equal((await restore(alice.accessToken, { transactionId: 'GPA.ok-111', productId: 'test.pass30.eg' })).status, 422, 'identifier only is refused');
+    assert.equal((await restore(alice.accessToken, { platform: 'google', productId: 'test.pass30.eg', purchaseToken: 'forged' })).body.code, 'purchase_not_valid');
+    assert.equal((await restore(alice.accessToken, { platform: 'google', productId: 'test.pass30.eg', purchaseToken: 'ok-111' })).body.code, 'purchase_already_used', 'cross-account restore');
+    const back = await restore(bob.accessToken, { platform: 'google', productId: 'test.pass30.eg', purchaseToken: 'ok-111' });
+    assert.equal(back.status, 200); assert.equal(back.body.restored, true); assert.equal(back.body.entitled, true);
+    assert.equal(store.query(`SELECT count(*) FROM entitlements WHERE external_ref = 'GPA.ok-111';`), '1', 'never granted twice');
+    assert.equal(store.query(`SELECT count(*) FROM entitlements WHERE user_id = (SELECT id FROM users WHERE email = 'alice@example.test') AND source = 'store_google';`), '0', 'alice got nothing');
     failComplete = true;
     const late = await buy('', alice.accessToken, 'ok-222');
     assert.equal(late.status, 502);
     assert.equal(late.body.code, 'store_completion_failed');
     assert.equal(store.query(`SELECT count(*) FROM entitlements WHERE external_ref = 'GPA.ok-222';`), '1', 'the pass stays granted');
     assert.match(errors.join('\n'), /store completion failed for google: google down/);
+    assert.equal(store.query(`SELECT attempts || ':' || (completed_at IS NULL) FROM store_pending_completions WHERE transaction_id = 'GPA.ok-222';`), '1:true', 'listed for staff');
+    assert.equal((await buy('', alice.accessToken, 'ok-222')).status, 502, 'retry still failing');
+    assert.equal(store.query(`SELECT attempts FROM store_pending_completions WHERE transaction_id = 'GPA.ok-222';`), '2');
+    failComplete = false;
+    assert.equal((await buy('', alice.accessToken, 'ok-222')).status, 200, 'retry succeeds without a second pass');
+    assert.equal(store.query(`SELECT count(*) FROM entitlements WHERE external_ref = 'GPA.ok-222';`), '1');
+    assert.equal(store.query(`SELECT completed_at IS NOT NULL FROM store_pending_completions WHERE transaction_id = 'GPA.ok-222';`), 't', 'reconciled');
     await new Promise<void>((r) => shop.close(() => r()));
   });
 
