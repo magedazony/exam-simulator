@@ -34,6 +34,8 @@ jobs:
           mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm install --silent playwright@1
           echo "PLAYWRIGHT_MODULE=/tmp/pw/node_modules/playwright/index.js" >> "$GITHUB_ENV"
           echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          # One admin test builds an Excel file with Python.
+          python3 -m pip install --quiet openpyxl
       - name: Test ${{ matrix.suite }}
         run: |
           scripts/pg-temp.sh start | grep '^export' > /tmp/pgenv
