@@ -109,6 +109,14 @@ describe('production rehearsal on an empty database', { skip: configured ? false
     assert.match(run('create-admin.ts', ['--email', 'owner@example.test']), /exists; giving it the administrator role/);
   });
 
+  it('copies every page the server reads into the Docker image', () => {
+    // A page missing from the image stops the server at start (this took the site down once).
+    const docker = readFileSync(`${ROOT}Dockerfile`, 'utf8');
+    for (const f of ['index.html', 'landing.html', 'sw.js', 'terms.html', 'privacy.html']) {
+      assert.ok(docker.includes(`packages/candidate-web/${f}`), `Dockerfile does not copy candidate-web/${f}`);
+    }
+  });
+
   it('refuses unsafe production settings with a list of what to fix', () => {
     const r = (() => {
       try {
