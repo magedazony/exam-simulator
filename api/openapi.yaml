@@ -1391,6 +1391,32 @@ paths:
               schema: { $ref: '#/components/schemas/Access' }
         '422': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /billing/restore:
+    post:
+      tags: [access]
+      operationId: restoreStorePurchase
+      description: Restores a pass on a new device or after reinstalling. The purchase token is checked with the store again; a transaction id alone never grants access. A purchase owned by another account returns 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [platform, productId, purchaseToken]
+              additionalProperties: false
+              properties:
+                platform: { type: string, enum: [apple, google] }
+                productId: { type: string, maxLength: 200 }
+                purchaseToken: { type: string, maxLength: 20000 }
+      responses:
+        '200':
+          description: Access after the purchase
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Access' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /admin/imports/spreadsheet:
     post:
       tags: [admin]
@@ -1718,6 +1744,7 @@ components:
         practiceLeftToday: { type: [integer, 'null'], description: Null when entitled. }
         course: { type: boolean, description: True with a current plan that includes the recorded course, and always for staff. }
         courseEndsAt: { type: [string, 'null'], format: date-time }
+        restored: { type: boolean, description: "Only on purchase and restore replies: true when this purchase had already been granted to this account" }
     Problem:
       type: object
       required: [type, title, status, code]

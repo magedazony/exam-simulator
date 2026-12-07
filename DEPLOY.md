@@ -130,10 +130,19 @@ codes it shows. Add authors and reviewers from **Users**: they register at
 
 ## 5. Before opening to candidates
 
-The database starts empty: no questions, no prices. No test data is ever
-loaded by these commands.
+A new installation starts empty: no questions, no prices, and no test data
+is loaded by these commands. An existing database (for example the trial
+site) keeps whatever was imported into it: check Admin → Questions before
+importing again.
 
-1. **Questions.** Authors write or import questions (Import accepts Excel,
+1. **Questions.** The master file is `content/pmp-question-bank-complete.xlsx`
+   (774 questions, 10 case studies; see its "Read me" sheet). Import it safely:
+   back up the database first (Neon: create a branch or restore point), run
+   **Check rows** (a dry run that writes nothing) and read every warning,
+   review the "Key changes" sheet before applying answer keys, and import
+   without "Publish right away" so reviewers publish from Bulk review. 633
+   rows are AI-assisted and need subject-matter and Arabic language review.
+   Authors can also write or import questions (Import accepts Excel,
    CSV and JSON). `content/starter-drafts.xlsx` holds 52 original drafts, two
    per task, drafted with AI help, as a starting point for reviewers; each goes through expert review and language review, then
    an administrator publishes it. Case studies need 2 to 10 published
@@ -327,3 +336,20 @@ free replies:
 
 Each candidate can ask up to 30 coach questions a day. Some providers offer a free tier with
 limits; check the provider's current terms before relying on it.
+
+## Moving from the trial site to production
+
+`render.yaml` describes the free trial only (`NODE_ENV=development`,
+`MAIL_MODE=log`, `DEMO_CONTENT=1`, free plan). Before taking real payments:
+
+- On Render: a paid instance (no sleeping), `NODE_ENV=production`, remove
+  `DEMO_CONTENT`, set SMTP (`MAIL_MODE=smtp` and its settings), `TERMS_URL`,
+  `PRIVACY_URL`, `SUPPORT_EMAIL`, a long random `TOKEN_SECRET` kept only in
+  Render, and the Google Play service account if selling in the app.
+- On Neon: a plan with backups / point-in-time restore, and one restore
+  drill on a branch before launch. Keep `PGSSLMODE=verify-full`.
+- Check the deployed version: Render → the service → Events shows the commit
+  of each deploy; `GET /api/v1/health` must answer.
+- Check migrations: `SELECT name FROM schema_migrations ORDER BY name DESC
+  LIMIT 3;` on the database should list `032_billing_hardening.sql` after this
+  release is deployed.

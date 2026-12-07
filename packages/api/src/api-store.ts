@@ -913,11 +913,18 @@ export class ApiStore extends PsqlStore {
   }
 
   /** Restore a purchase by transaction ID. */
-  async restorePurchase(userId: string, transactionId: string, productId: string, now: string): Promise<Record<string, unknown>> {
-    return (await this.one(
-      `SELECT restore_purchase(${lit.uuid(userId)}, ${lit.text(transactionId)}, ${lit.text(productId)}, ${ts(now)});`,
-    )) ?? { status: 'error' };
+  /** Records a failed (error) or finished (null) store acknowledge/consume for a granted purchase. */
+  async noteStoreCompletion(source: string, transactionId: string, userId: string, productId: string, error: string | null, now: string): Promise<void> {
+    await this.run(`SELECT note_store_completion(${lit.text(source)}, ${lit.text(transactionId)}, ${lit.uuid(userId)}, ${lit.text(productId)}, ${error === null ? 'NULL' : lit.text(error)}, ${ts(now)});`);
   }
+
+  async pendingStoreCompletions(): Promise<Array<Record<string, unknown>>> {
+    return (await this.one<Array<Record<string, unknown>>>(`SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'source', p.source, 'transactionId', p.transaction_id, 'userEmail', u.email, 'productId', p.product_id, 'attempts', p.attempts,
+      'lastError', p.last_error, 'firstFailedAt', p.first_failed_at, 'lastFailedAt', p.last_failed_at) ORDER BY p.first_failed_at), '[]'::jsonb)
+      FROM store_pending_completions p JOIN users u ON u.id = p.user_id WHERE p.completed_at IS NULL;`)) ?? [];
+  }
+
 
   // ---------------------------------------------------------------- enhanced analytics
 

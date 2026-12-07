@@ -88,6 +88,8 @@ export class GooglePlayVerifier implements StoreVerifier {
     return res;
   }
 
+  supports(platform: 'apple' | 'google'): boolean { return platform === 'google'; }
+
   async verify(platform: 'apple' | 'google', productId: string, purchaseToken: string): Promise<VerifiedPurchase | null> {
     if (platform !== 'google') throw new GooglePlayError('not a Google Play purchase');
     const res = await this.call(this.url(productId, purchaseToken), 'GET');

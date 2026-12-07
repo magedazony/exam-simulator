@@ -750,6 +750,9 @@ export function adminRoutes({ store, blueprintCode, exhibitUrl, now }: AdminDeps
 
   // ------------------------------------------------------------ users
 
+  // Store purchases granted while the store acknowledge/consume call failed (audit: reconciliation).
+  add('GET', '/admin/billing/pending-completions', ROLES.admins, async () => ({ status: 200, body: { items: await store.pendingStoreCompletions() } }));
+
   add('GET', '/admin/users', ROLES.admins, async (c) => ({
     status: 200,
     body: { items: await store.findUsers((c.query.get('q') ?? '').slice(0, 100)) },

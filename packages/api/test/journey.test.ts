@@ -140,10 +140,14 @@ describe('full journey on a new database with the real question bank', { skip: c
     }
     const rows = all.map(({ caseKey, ...d }: Json) => (caseKey ? { ...d, caseStudyId: ids[caseKey] } : d));
     assert.equal(rows.filter((r: Json) => r.caseStudyId).length, 38);
+    const drySum: Record<string, number> = {};
     for (let i = 0; i < rows.length; i += 300) {
       const dry = await call('POST', '/admin/imports', admin, { rows: rows.slice(i, i + 300) });
       ok(dry); assert.equal(dry.body.summary.invalid, 0, JSON.stringify(dry.body).slice(0, 500));
+      for (const [k, v] of Object.entries(dry.body.summary)) if (typeof v === 'number') drySum[k] = (drySum[k] ?? 0) + v;
     }
+    note(`dry run (nothing written): ${JSON.stringify(drySum)}`);
+    assert.equal(sql(`SELECT count(*) FROM questions`), '0', 'the dry run writes nothing');
     let published = 0; let committed = 0;
     for (let i = 0; i < rows.length; i += 100) {
       const r = await call('POST', '/admin/imports', admin, { rows: rows.slice(i, i + 100), commit: true, publishNow: true, reviewedConfirmed: true, originalityDeclared: true });
@@ -159,6 +163,13 @@ describe('full journey on a new database with the real question bank', { skip: c
     const byType = sql(`SELECT string_agg(type_code || '=' || n, ' ' ORDER BY type_code) FROM (SELECT v.type_code, count(*) n FROM questions q JOIN question_versions v ON v.id = q.current_version_id WHERE q.status = 'published' GROUP BY 1) x`);
     const ar = sql(`SELECT count(*) FROM questions q JOIN question_versions v ON v.id = q.current_version_id WHERE q.status = 'published' AND v.stem_ar IS NOT NULL`);
     note(`import: ${rows.length} rows, ${committed} new, ${published} published; by type: ${byType}; with Arabic stem: ${ar}`);
+    assert.equal(committed, 774); assert.equal(published, 774);
+    // The workbook's publicCode column (including the NEW placeholder) is ignored: every question gets its own code.
+    assert.equal(sql(`SELECT count(DISTINCT public_code) || '/' || count(*) FROM questions`), '774/774', 'unique codes');
+    assert.equal(sql(`SELECT count(*) FROM question_versions v JOIN questions q ON q.current_version_id = v.id WHERE v.case_study_id IS NOT NULL AND v.workflow_state = 'published'`), '38');
+    assert.equal(sql(`SELECT count(*) FROM case_studies c WHERE c.status = 'published' AND (SELECT count(*) FROM case_members(c.id)) BETWEEN 2 AND 10 AND c.scenario_ar <> ''`), '10', '10 bilingual cases, 2 to 10 questions each');
+    // Every type has a usable key: an empty "correct" cell is only allowed for ordering and matching (the order and match columns are the key).
+    assert.equal(sql(`SELECT count(*) FROM questions q JOIN question_versions v ON v.id = q.current_version_id WHERE v.type_code IN ('single','multiple','hotspot') AND NOT EXISTS (SELECT 1 FROM options o WHERE o.question_version_id = v.id AND o.is_correct)`), '0', 'every choice question has a key');
     assert.ok(Number(sql(`SELECT count(*) FROM questions WHERE status = 'published'`)) >= 600);
     // A second import of the same file changes nothing new (duplicates are recognised).
     const before = sql(`SELECT count(*) FROM questions`);
@@ -185,7 +196,8 @@ describe('full journey on a new database with the real question bank', { skip: c
     const active = (bps.body.items as Json[]).find((b) => b.status === 'active');
     const dry = await call('POST', `/admin/blueprints/${active!.id}/dry-run`, admin, {}); ok(dry, 200, 'dry run');
     assert.equal(dry.body.valid, dry.body.attempted, 'every trial mock exam can be built from the bank');
-    note(`blueprint dry run: ${JSON.stringify(dry.body).slice(0, 300)}`);
+    assert.equal(dry.body.attempted, 20, '20 trial exams');
+    note(`blueprint dry run (20/20 on the real bank): ${JSON.stringify(dry.body)}`);
     for (const p of ['/admin/users', '/admin/question-reports', '/admin/question-difficulty', '/admin/audit', '/admin/case-studies', '/admin/plans', '/admin/certificates', '/admin/questions?state=published']) {
       ok(await call('GET', p, admin), 200, p);
     }

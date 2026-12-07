@@ -48,7 +48,7 @@ import {
 import type { CandidateExhibit } from '../../exam-engine/src/index.ts';
 import type { AccessClaims } from './auth.ts';
 import { HttpError, invalid, notFound } from './http.ts';
-import type { Handler, RouteOptions } from './http.ts';
+import type { Ctx, Handler, RouteOptions } from './http.ts';
 
 export interface AppConfig {
   tokenSecret: string;
@@ -734,18 +734,6 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
     return { status: 200, body: { hint, usedToday: quota.usedToday } };
   });
 
-  // ------------------------------------------------------------ subscription restore
-
-  /** POST /billing/restore — restore a purchase by store transaction ID */
-  add('POST', '/billing/restore', async (c) => {
-    const body = c.body as Record<string, unknown>;
-    const transactionId = String(body.transactionId ?? '');
-    const productId = String(body.productId ?? '');
-    if (!transactionId || !productId) throw invalid('body', 'transactionId and productId are required');
-    const result = await store.restorePurchase(c.claims.sub, transactionId, productId, iso());
-    return { status: 200, body: result };
-  });
-
   /**
    * POST /practice/sessions  (adaptive modes)
    * mode: 'adaptive'       — targets weakest task
@@ -836,19 +824,29 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
     return { status: 200, body: await access(c.claims.sub, c.claims.roles) };
   }, { limited: true });
 
-  add('POST', '/billing/purchases', async (c) => {
+  /**
+   * Verifies a store purchase token with the store, then grants the pass once.
+   * The same flow serves a new purchase and a restore: access is never created from an identifier
+   * the client sends without the store confirming it.
+   */
+  const verifyAndGrant = async (c: Ctx) => {
     const platform = c.body.platform;
     if (platform !== 'apple' && platform !== 'google') throw invalid('platform', 'must be apple or google');
     const productId = str(c.body, 'productId', 200);
     const token = str(c.body, 'purchaseToken', 20_000);
     const plan = await store.planForProduct(productId);
     if (!plan) throw invalid('productId', 'is not a product we sell');
+    // Apple purchases stay off until an App Store server verifier exists.
+    if (platform === 'apple' && !(verifier.supports?.('apple') ?? false)) {
+      throw new HttpError(503, 'store_billing_not_configured', 'In-app purchases are not available yet');
+    }
     let verified;
     try {
       verified = await verifier.verify(platform, productId, token);
     } catch (e) {
       if (e instanceof BillingNotConfiguredError) throw new HttpError(503, 'store_billing_not_configured', 'In-app purchases are not available yet');
-      throw e;
+      logError(`store verification failed for ${platform}: ${e instanceof Error ? e.message.slice(0, 200) : 'unknown'}`);
+      throw new HttpError(503, 'store_unavailable', 'The store could not be reached. Please try again');
     }
     if (!verified || verified.productId !== productId) throw new HttpError(422, 'purchase_not_valid', 'The store did not confirm this purchase');
     const source = platform === 'apple' ? 'store_apple' : 'store_google';
@@ -859,13 +857,21 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
     }
     try {
       await verifier.complete?.(platform, productId, token);
+      await store.noteStoreCompletion(source, verified.transactionId, c.claims.sub, productId, null, iso());
     } catch (e) {
       // The pass is granted; the app sends the purchase again later and completion is retried.
-      logError(`store completion failed for ${platform}: ${e instanceof Error ? e.message.slice(0, 200) : 'unknown'}`);
+      // Until then the purchase is listed for staff (GET /admin/billing/pending-completions).
+      const msg = e instanceof Error ? e.message.slice(0, 200) : 'unknown';
+      logError(`store completion failed for ${platform}: ${msg}`);
+      await store.noteStoreCompletion(source, verified.transactionId, c.claims.sub, productId, msg, iso()).catch(() => {});
       throw new HttpError(502, 'store_completion_failed', 'Your pass is active. The store confirmation will be retried automatically');
     }
-    return { status: 200, body: await access(c.claims.sub, c.claims.roles) };
-  });
+    return { status: 200, body: { ...await access(c.claims.sub, c.claims.roles), restored: !granted } };
+  };
+
+  add('POST', '/billing/purchases', verifyAndGrant);
+  /** Restore after reinstalling or on a new device: the app sends the store's purchase token again. */
+  add('POST', '/billing/restore', verifyAndGrant);
 
   add('GET', '/blueprints/active', async () => {
     const active = await store.activeBlueprint(config.blueprintCode);
