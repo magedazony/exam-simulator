@@ -184,8 +184,7 @@ export class ApiStore extends PsqlStore {
 
   async markDeleted(userId: string): Promise<void> {
     await this.run(
-      `UPDATE users SET status = 'deleted', updated_at = now() WHERE id = ${lit.uuid(userId)};
-       UPDATE sessions SET revoked_at = now() WHERE user_id = ${lit.uuid(userId)} AND revoked_at IS NULL;`,
+      `SELECT erase_user(${lit.uuid(userId)});`,
     );
   }
 

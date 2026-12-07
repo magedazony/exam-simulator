@@ -122,7 +122,8 @@ describe('production rehearsal on an empty database', { skip: configured ? false
     assert.match(r, /TOKEN_SECRET must be at least 32 characters/);
     assert.match(r, /PUBLIC_URL must use https in production/);
     assert.match(r, /MAIL_MODE=log prints account links/);
-    assert.match(r, /TERMS_URL and PRIVACY_URL are required in production/);
+    // Terms and privacy no longer need settings: the app serves its own /terms and /privacy pages.
+    assert.doesNotMatch(r, /TERMS_URL and PRIVACY_URL are required/);
   });
 
   it('starts in production mode and serves the apps with security headers', async () => {
@@ -146,6 +147,12 @@ describe('production rehearsal on an empty database', { skip: configured ? false
     assert.equal(links[0]!.target.package_name, 'com.example.exam');
     const site = (await (await fetch(`${BASE}/api/v1/site`)).json()) as Record<string, string>;
     assert.deepEqual(site, { termsUrl: 'https://exam.example.test/terms', privacyUrl: 'https://exam.example.test/privacy', supportEmail: 'help@example.test' });
+    for (const [path, en, ar] of [['/terms', 'Terms of use', 'شروط الاستخدام'], ['/privacy', 'Privacy policy', 'سياسة الخصوصية']] as const) {
+      const legal = await fetch(`${BASE}${path}`);
+      assert.equal(legal.status, 200, path);
+      const html = await legal.text();
+      assert.ok(html.includes(en) && html.includes(ar) && html.includes('help@example.test') && !html.includes('{{'), path);
+    }
     const page = await fetch(`${BASE}/app`);
     assert.equal(page.status, 200);
     assert.match(page.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/);

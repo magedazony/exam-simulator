@@ -104,7 +104,9 @@ export function loadSettings(env: Record<string, string | undefined>): ServerSet
     if (v && !/^https:\/\/\S+$/.test(v) && !(v.startsWith('http://') && !production)) problems.push(`${name} must be an https address`);
     return v;
   };
-  app.site = { termsUrl: url('TERMS_URL'), privacyUrl: url('PRIVACY_URL'), supportEmail: (env.SUPPORT_EMAIL ?? '').trim() };
+  // The app serves its own /terms and /privacy pages; TERMS_URL / PRIVACY_URL override them.
+  const own = (page: string) => (publicUrl ? `${publicUrl.replace(/\/+$/, '')}/${page}` : '');
+  app.site = { termsUrl: url('TERMS_URL') || own('terms'), privacyUrl: url('PRIVACY_URL') || own('privacy'), supportEmail: (env.SUPPORT_EMAIL ?? '').trim() };
   // Protected course videos (optional): Bunny Stream library and its token authentication key.
   const bunnyLib = (env.BUNNY_LIBRARY_ID ?? '').trim(), bunnyKey = (env.BUNNY_TOKEN_KEY ?? '').trim();
   if ((bunnyLib === '') !== (bunnyKey === '')) problems.push('BUNNY_LIBRARY_ID and BUNNY_TOKEN_KEY go together');
