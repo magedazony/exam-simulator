@@ -487,6 +487,26 @@ describe('staff tools', { skip: configured ? false : 'PGDATABASE is not set; see
 
     const bad = await call('POST', '/admin/imports', tk('admin'), { rows: [{ ...rows[3], stem: 'A hotspot question without any table to click on at all.', table: undefined }, { ...rows[0], stem: 'A matching question with a missing pair for one of its items.', options: [{ text: 'x', match: 'y' }, { text: 'z' }] }] });
     assert.deepEqual(bad.body.rows.map((x: Json) => x.status), ['invalid', 'invalid']);
+
+    // Importing the same file again with "apply the answer key" keeps every type and key
+    // (it used to turn ordering and matching into multiple, numeric and hotspot into single).
+    const again = await call('POST', '/admin/imports', tk('admin'), { rows: rows.map((x) => ({ ...x, stemAr: 'نص عربي' })), commit: true, translateOnly: true, applyKey: true, publishNow: true, reviewedConfirmed: true, originalityDeclared: true });
+    assert.equal(again.body.summary.published, 4, JSON.stringify(again.body));
+    const latestTypes = () => store.query(`SELECT string_agg(v.type_code, ',' ORDER BY v.type_code) FROM question_versions v WHERE v.stem IN (${rows.map((x) => `'${x.stem.replace(/'/g, "''")}'`).join(',')}) AND v.version_no = (SELECT max(version_no) FROM question_versions w WHERE w.question_id = v.question_id);`);
+    assert.equal(latestTypes(), 'hotspot,matching,numeric,ordering');
+    assert.equal(store.query(`SELECT count(*) FROM question_versions v JOIN options o ON o.question_version_id = v.id WHERE v.stem = '${rows[1]!.stem}' AND v.version_no = 2 AND o.is_correct;`), '4', 'ordering options untouched');
+
+    // Repair of versions damaged by the old behaviour: the type and key come back from the version before.
+    const ordV2 = store.query(`SELECT id FROM question_versions WHERE stem = '${rows[1]!.stem}' AND version_no = 2;`);
+    const hotV2 = store.query(`SELECT id FROM question_versions WHERE stem = '${rows[3]!.stem.replace(/'/g, "''")}' AND version_no = 2;`);
+    // Simulate the old damage on the published versions (bypassing the immutability trigger, test only).
+    store.query(`SET session_replication_role = replica; UPDATE question_versions SET type_code = 'multiple' WHERE id = '${ordV2}'; UPDATE question_versions SET type_code = 'single' WHERE id = '${hotV2}'; UPDATE options SET is_correct = true WHERE question_version_id = '${hotV2}'; SET session_replication_role = origin;`);
+    assert.equal(store.query(`SELECT repair_import_type_changes();`), '2');
+    assert.equal(latestTypes(), 'hotspot,matching,numeric,ordering');
+    const hotV3 = store.query(`SELECT id || ':' || workflow_state FROM question_versions WHERE stem = '${rows[3]!.stem.replace(/'/g, "''")}' AND version_no = 3;`);
+    assert.match(hotV3, /:draft$/, 'a corrected draft for staff to publish');
+    assert.equal(store.query(`SELECT string_agg(o.text, ',') FROM options o WHERE o.question_version_id = '${hotV3.split(':')[0]}' AND o.is_correct;`), 'Testing', 'hotspot cell restored');
+    assert.equal(store.query(`SELECT repair_import_type_changes();`), '0', 'safe to run again');
   });
 
   it('turns an Excel file into rows for import, and explains files it cannot read', async () => {
