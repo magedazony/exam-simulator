@@ -132,7 +132,7 @@ describe('full journey on a new database with the real question bank', { skip: c
     const sheets = readXlsxSheets(readFileSync(`${ROOT}content/pmp-question-bank-complete.xlsx`));
     const all = gridToDrafts(sheets[0]!.rows);
     const cases = gridToCases(sheets.find((x) => /case/i.test(x.name))!.rows) as Array<Record<string, string>>;
-    assert.equal(all.length, 769);
+    assert.equal(all.length, 825);
     assert.equal(cases.length, 10);
     // As the admin panel does: create the case studies the rows use, then attach the rows.
     const ids: Record<string, string> = {};
@@ -165,14 +165,14 @@ describe('full journey on a new database with the real question bank', { skip: c
     const byType = sql(`SELECT string_agg(type_code || '=' || n, ' ' ORDER BY type_code) FROM (SELECT v.type_code, count(*) n FROM questions q JOIN question_versions v ON v.id = q.current_version_id WHERE q.status = 'published' GROUP BY 1) x`);
     const ar = sql(`SELECT count(*) FROM questions q JOIN question_versions v ON v.id = q.current_version_id WHERE q.status = 'published' AND v.stem_ar IS NOT NULL`);
     note(`import: ${rows.length} rows, ${committed} new, ${published} published; by type: ${byType}; with Arabic stem: ${ar}`);
-    assert.equal(committed, 769); assert.equal(published, 769);
+    assert.equal(committed, 825); assert.equal(published, 825);
     // A near copy of a bank question is flagged (the row stays valid; staff decide).
     const near = { ...rows[0]!, stem: String(rows[0]!.stem).replace(/\.$/, '') + ' today.' };
     const nd = await call('POST', '/admin/imports', admin, { rows: [near] }); ok(nd);
     assert.equal(nd.body.summary.similar, 1, JSON.stringify(nd.body.rows));
     assert.match(nd.body.rows[0].errors[0].message, /warning: worded almost like Q-/);
     // The workbook's publicCode column (including the NEW placeholder) is ignored: every question gets its own code.
-    assert.equal(sql(`SELECT count(DISTINCT public_code) || '/' || count(*) FROM questions`), '769/769', 'unique codes');
+    assert.equal(sql(`SELECT count(DISTINCT public_code) || '/' || count(*) FROM questions`), '825/825', 'unique codes');
     assert.equal(sql(`SELECT count(*) FROM question_versions v JOIN questions q ON q.current_version_id = v.id WHERE v.case_study_id IS NOT NULL AND v.workflow_state = 'published'`), '38');
     assert.equal(sql(`SELECT count(*) FROM case_studies c WHERE c.status = 'published' AND (SELECT count(*) FROM case_members(c.id)) BETWEEN 2 AND 10 AND c.scenario_ar <> ''`), '10', '10 bilingual cases, 2 to 10 questions each');
     // Every type has a usable key: an empty "correct" cell is only allowed for ordering and matching (the order and match columns are the key).
