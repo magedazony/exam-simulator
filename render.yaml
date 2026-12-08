@@ -53,14 +53,10 @@ services:
       #   value: "587"
       # - key: SMTP_USER
       #   sync: false
-      # - key: SMTP_PASS
+      # - key: SMTP_PASSWORD
       #   sync: false
       # - key: MAIL_FROM
       #   sync: false
-      # Optional: legal pages (required in production / NODE_ENV=production)
-      # - key: TERMS_URL
-      #   value: https://<your-domain>.onrender.com/terms
-      # - key: PRIVACY_URL
-      #   value: https://<your-domain>.onrender.com/privacy
+      # Legal pages: the app serves /terms and /privacy itself; TERMS_URL / PRIVACY_URL only to override.
       # - key: SUPPORT_EMAIL
       #   sync: false
