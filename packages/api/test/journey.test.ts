@@ -130,7 +130,7 @@ describe('full journey on a new database with the real question bank', { skip: c
     const sheets = readXlsxSheets(readFileSync(`${ROOT}content/pmp-question-bank-complete.xlsx`));
     const all = gridToDrafts(sheets[0]!.rows);
     const cases = gridToCases(sheets.find((x) => /case/i.test(x.name))!.rows) as Array<Record<string, string>>;
-    assert.equal(all.length, 774);
+    assert.equal(all.length, 769);
     assert.equal(cases.length, 10);
     // As the admin panel does: create the case studies the rows use, then attach the rows.
     const ids: Record<string, string> = {};
@@ -163,9 +163,14 @@ describe('full journey on a new database with the real question bank', { skip: c
     const byType = sql(`SELECT string_agg(type_code || '=' || n, ' ' ORDER BY type_code) FROM (SELECT v.type_code, count(*) n FROM questions q JOIN question_versions v ON v.id = q.current_version_id WHERE q.status = 'published' GROUP BY 1) x`);
     const ar = sql(`SELECT count(*) FROM questions q JOIN question_versions v ON v.id = q.current_version_id WHERE q.status = 'published' AND v.stem_ar IS NOT NULL`);
     note(`import: ${rows.length} rows, ${committed} new, ${published} published; by type: ${byType}; with Arabic stem: ${ar}`);
-    assert.equal(committed, 774); assert.equal(published, 774);
+    assert.equal(committed, 769); assert.equal(published, 769);
+    // A near copy of a bank question is flagged (the row stays valid; staff decide).
+    const near = { ...rows[0]!, stem: String(rows[0]!.stem).replace(/\.$/, '') + ' today.' };
+    const nd = await call('POST', '/admin/imports', admin, { rows: [near] }); ok(nd);
+    assert.equal(nd.body.summary.similar, 1, JSON.stringify(nd.body.rows));
+    assert.match(nd.body.rows[0].errors[0].message, /warning: worded almost like Q-/);
     // The workbook's publicCode column (including the NEW placeholder) is ignored: every question gets its own code.
-    assert.equal(sql(`SELECT count(DISTINCT public_code) || '/' || count(*) FROM questions`), '774/774', 'unique codes');
+    assert.equal(sql(`SELECT count(DISTINCT public_code) || '/' || count(*) FROM questions`), '769/769', 'unique codes');
     assert.equal(sql(`SELECT count(*) FROM question_versions v JOIN questions q ON q.current_version_id = v.id WHERE v.case_study_id IS NOT NULL AND v.workflow_state = 'published'`), '38');
     assert.equal(sql(`SELECT count(*) FROM case_studies c WHERE c.status = 'published' AND (SELECT count(*) FROM case_members(c.id)) BETWEEN 2 AND 10 AND c.scenario_ar <> ''`), '10', '10 bilingual cases, 2 to 10 questions each');
     // Every type has a usable key: an empty "correct" cell is only allowed for ordering and matching (the order and match columns are the key).
@@ -409,7 +414,11 @@ describe('full journey on a new database with the real question bank', { skip: c
     assert.equal(kind('The schedule performance index'), '-');
     // Answers on the real bank record decisions; the endpoint answers in the documented shape.
     const uid = sql(`SELECT id FROM users WHERE email = 'sara@example.test'`);
-    assert.ok(Number(sql(`SELECT count(*) FROM answer_decisions WHERE user_id = '${uid}'`)) > 0, 'decisions recorded from earlier answers');
+    // Recording goes through record_answer_error, like every real answer.
+    const withAction = sql(`SELECT v.id FROM question_versions v WHERE v.type_code = 'single' AND EXISTS (SELECT 1 FROM options o WHERE o.question_version_id = v.id AND option_action(o.text) = 'escalate') LIMIT 1`);
+    const before = Number(sql(`SELECT count(*) FROM answer_decisions WHERE user_id = '${uid}'`));
+    sql(`SELECT record_answer_error('${uid}', '${withAction}', '[]'::jsonb, false, 20000, 'practice')`);
+    assert.equal(Number(sql(`SELECT count(*) FROM answer_decisions WHERE user_id = '${uid}'`)), before + 1, 'a decision is recorded with each answer');
     // Synthetic history: escalated in 4 of 5 situations where escalation was offered but not right.
     const v = sql(`SELECT id FROM question_versions LIMIT 1`);
     for (let i = 0; i < 5; i++) sql(`INSERT INTO answer_decisions (user_id, question_version_id, approach, offered, chosen, right_action, correct) VALUES ('${uid}', '${v}', 'predictive', '{escalate,analyze}', '${i < 4 ? 'escalate' : 'analyze'}', 'analyze', ${i === 4})`);

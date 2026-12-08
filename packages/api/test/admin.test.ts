@@ -371,7 +371,7 @@ describe('staff tools', { skip: configured ? false : 'PGDATABASE is not set; see
 
     const dry = await call('POST', '/admin/imports', tk('author'), { rows });
     assert.equal(dry.status, 200);
-    assert.deepEqual(dry.body.summary, { rows: 5, valid: 2, invalid: 1, duplicates: 2, update: 0, skipped: 0, updated: 0, committed: 0, published: 0, publishFailed: 0 });
+    assert.deepEqual(dry.body.summary, { rows: 5, similar: 0, valid: 2, invalid: 1, duplicates: 2, update: 0, skipped: 0, updated: 0, committed: 0, published: 0, publishFailed: 0 });
     assert.deepEqual(dry.body.rows.map((r: Json) => r.status), ['valid', 'invalid', 'duplicate', 'duplicate', 'valid']);
     assert.equal(dry.body.rows[1].errors[0].field, 'taskCode');
     assert.match(dry.body.rows[3].errors[0].message, /row 1/);

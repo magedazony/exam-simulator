@@ -69,6 +69,7 @@ export function buildWebFiles(dir: URL, s: WebSettings): Map<string, WebFile> {
     .replaceAll('{{APP_NAME}}', esc(s.appName))
     .replaceAll('{{PUBLIC_URL}}', esc(s.publicUrl))
     .replaceAll('{{YEAR}}', String(new Date().getUTCFullYear()))
+    .replaceAll('{{SUPPORT_EMAIL}}', esc(s.site.supportEmail || ''))
     .replace('{{TERMS_LINK}}', link(s.site.termsUrl, 'Terms of use · شروط الاستخدام'))
     .replace('{{PRIVACY_LINK}}', link(s.site.privacyUrl, 'Privacy · الخصوصية'))
     .replace('{{SUPPORT_LINK}}', s.site.supportEmail ? link(`mailto:${s.site.supportEmail}`, esc(s.site.supportEmail)) : '');

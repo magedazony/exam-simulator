@@ -682,6 +682,7 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
 
   /** GET /case-studies/:caseId — get case set with questions */
   add('GET', '/case-studies/:caseId', async (c) => {
+    if (!(await access(c.claims.sub, c.claims.roles)).entitled) throw new HttpError(402, 'payment_required', 'Case studies need a pass');
     const cs = await store.caseSet(uuid(c.params.caseId)) as (Record<string, unknown> & { questions: Question[]; exhibits: unknown }) | null;
     if (!cs) throw notFound();
     // Keys and rationales stay on the server; answers are graded by the route below.
@@ -695,6 +696,7 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
     if (selected.length === 0) throw invalid('selectedOptionIds', 'select at least one option');
     const timeMs = typeof c.body.timeSpentMs === 'number' && Number.isInteger(c.body.timeSpentMs) && c.body.timeSpentMs >= 0
       ? Math.min(c.body.timeSpentMs, 3_600_000) : 0;
+    if (!(await access(c.claims.sub, c.claims.roles)).entitled) throw new HttpError(402, 'payment_required', 'Case studies need a pass');
     const q = await store.caseQuestion(uuid(c.params.caseId), uuid(c.params.versionId));
     if (!q) throw notFound();
     validSelection(q, selected);
