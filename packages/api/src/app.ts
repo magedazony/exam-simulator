@@ -71,7 +71,7 @@ export interface AppConfig {
   /** Send Strict-Transport-Security. Turn on only when the site is served over HTTPS. */
   hsts: boolean;
   /** Public pages and contact shown in the apps. Empty when not set. */
-  site: { termsUrl: string; privacyUrl: string; supportEmail: string };
+  site: { termsUrl: string; privacyUrl: string; supportEmail: string; payment?: { wallet?: string; instapay?: string; whatsapp?: string } };
   /** Bunny Stream library for protected course videos. Empty when not used. */
   bunny?: { libraryId: string; tokenKey: string };
   /** Optional OpenAI-compatible provider for "Ask the coach". Without it the coach answers from the reviewed explanation. */

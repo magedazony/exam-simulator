@@ -18,7 +18,7 @@ export interface WebSettings {
   appName: string;
   shortName: string;
   publicUrl: string;
-  site: { termsUrl: string; privacyUrl: string; supportEmail: string };
+  site: { termsUrl: string; privacyUrl: string; supportEmail: string; payment?: { wallet?: string; instapay?: string; whatsapp?: string } };
   /** Android package name and SHA-256 fingerprints of its signing certificates, for /.well-known/assetlinks.json. */
   android: { packageName: string; certSha256: string[] } | null;
 }
