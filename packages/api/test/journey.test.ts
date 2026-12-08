@@ -76,7 +76,9 @@ describe('full journey on a new database with the real question bank', { skip: c
     if (token) headers.authorization = `Bearer ${token}`;
     if (lang) headers['accept-language'] = lang;
     if (body !== undefined) headers['content-type'] = 'application/json';
-    const r = await fetch(`${base}/api/v1${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const send = () => fetch(`${base}/api/v1${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    // A kept-alive socket the server already closed fails before the request is sent: retry once.
+    const r = await send().catch(async (e) => { if (String(e?.cause?.code ?? e?.message).match(/ECONNRESET|UND_ERR_SOCKET|fetch failed/)) return await send(); throw e; });
     const text = await r.text();
     let parsed: Json = {};
     try { parsed = text ? JSON.parse(text) : {}; } catch { /* not JSON */ }
