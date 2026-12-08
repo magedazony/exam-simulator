@@ -395,6 +395,31 @@ describe('full journey on a new database with the real question bank', { skip: c
     assert.equal((await call('GET', '/case-studies/00000000-0000-4000-8000-00000000ffff', stu.accessToken)).status, 404);
   });
 
+  it('reports decision patterns with real counts', async () => {
+    // Option wording → kind of action.
+    const kind = (t: string) => sql(`SELECT coalesce(option_action('${t.replace(/'/g, "''")}'), '-')`);
+    assert.equal(kind('Escalate the issue to the sponsor'), 'escalate');
+    assert.equal(kind('Ask the sponsor to approve each plan separately'), 'escalate');
+    assert.equal(kind('Document the issue in the issue log'), 'document');
+    assert.equal(kind('Wait until the next phase gate'), 'ignore');
+    assert.equal(kind('Analyse the root cause with the team'), 'analyze');
+    assert.equal(kind('Facilitate a session with the team'), 'collaborate');
+    assert.equal(kind('Tell the developer to work overtime'), 'direct');
+    assert.equal(kind('Submit a change request to the change control board'), 'formal_change');
+    assert.equal(kind('The schedule performance index'), '-');
+    // Answers on the real bank record decisions; the endpoint answers in the documented shape.
+    const uid = sql(`SELECT id FROM users WHERE email = 'sara@example.test'`);
+    assert.ok(Number(sql(`SELECT count(*) FROM answer_decisions WHERE user_id = '${uid}'`)) > 0, 'decisions recorded from earlier answers');
+    // Synthetic history: escalated in 4 of 5 situations where escalation was offered but not right.
+    const v = sql(`SELECT id FROM question_versions LIMIT 1`);
+    for (let i = 0; i < 5; i++) sql(`INSERT INTO answer_decisions (user_id, question_version_id, approach, offered, chosen, right_action, correct) VALUES ('${uid}', '${v}', 'predictive', '{escalate,analyze}', '${i < 4 ? 'escalate' : 'analyze'}', 'analyze', ${i === 4})`);
+    const r = await call('GET', '/me/decision-patterns', stu.accessToken); ok(r);
+    const esc = r.body.items.find((x: Json) => x.pattern === 'escalate_early');
+    assert.ok(esc && esc.count >= 4 && esc.of >= 5, JSON.stringify(r.body));
+    // The one-year pass exists.
+    assert.ok((await call('GET', '/plans?region=EG')).body.items.some((p: Json) => p.code === 'pass365' && p.durationDays === 365));
+  });
+
   it('serves every practice mode', async () => {
     const res: string[] = [];
     // Some history first, so weak areas, wrong-only and adaptive have data.

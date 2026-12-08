@@ -1308,6 +1308,30 @@ paths:
                       wallet: { type: string }
                       instapay: { type: string }
                       whatsapp: { type: string }
+  /me/decision-patterns:
+    get:
+      tags: [results]
+      operationId: decisionPatterns
+      description: How often the learner fell into each decision pattern in situational questions over the last 90 days (only patterns with at least 3 situations).
+      responses:
+        '200':
+          description: Patterns, most frequent first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [pattern, count, of, percent]
+                      properties:
+                        pattern: { type: string, enum: [escalate_early, document_instead, wait_or_avoid, act_before_analysis, order_instead_of_involve, formal_process_in_agile] }
+                        count: { type: integer }
+                        of: { type: integer }
+                        percent: { type: number }
   /health:
     get:
       tags: [system]

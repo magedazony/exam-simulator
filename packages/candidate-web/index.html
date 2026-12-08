@@ -1552,12 +1552,13 @@ async function studyPlanView() {
 async function analyticsView() {
   const seq = S.seq;
   shell(`<h1>${t("statsTitle")}</h1><p class="muted">⏳</p>`);
-  const [domains, difficulty, mastery, errors, profile] = await Promise.all([
+  const [domains, difficulty, mastery, errors, profile, decisions] = await Promise.all([
     api("GET", "/me/analytics/domains").catch(() => ({ items: [] })),
     api("GET", "/me/analytics/difficulty").catch(() => ({ items: [] })),
     api("GET", "/me/mastery").catch(() => ({ items: [] })),
     api("GET", "/me/errors").catch(() => ({ items: [] })),
     api("GET", "/me/profile").catch(() => null),
+    api("GET", "/me/decision-patterns").catch(() => ({ items: [] })),
   ]);
   const domItems = domains.items || [];
   const diffItems = difficulty.items || [];
@@ -1610,6 +1611,28 @@ async function analyticsView() {
     </div>`;
   }).join("") + `<p class="muted" style="font-size:12px">${S.lang === "ar" ? "آخر 60 يوم. التصنيف تقديري ومبني على قواعد بسيطة." : "Last 60 days. The type is an estimate based on simple rules."}</p><button id="redoWrong">${S.lang === "ar" ? "حل الأسئلة اللي غلطت فيها" : "Practise the questions I got wrong"}</button>` : "";
 
+  // Decision patterns: what the learner tends to do in situational questions, with real counts.
+  const ar = S.lang === "ar";
+  const PAT = {
+    escalate_early: [(n, o) => `Escalated before using your own authority in ${n} of ${o} situations`, (n, o) => `صعّدت قبل ما تستخدم صلاحياتك في ${n} من ${o} مواقف`,
+      "Try to solve it yourself or with the team first; escalate only what is outside your authority or tolerance.", "حاول تحلها بنفسك أو مع الفريق الأول؛ صعّد بس اللي خارج صلاحياتك أو الحدود المتفق عليها."],
+    document_instead: [(n, o) => `Documented the problem instead of acting in ${n} of ${o} situations`, (n, o) => `وثّقت المشكلة بدل ما تتصرف في ${n} من ${o} مواقف`,
+      "Recording is rarely the first step: deal with the problem, then update the log or register.", "التوثيق نادرًا ما يكون أول خطوة: اتعامل مع المشكلة، وبعدين حدّث السجل."],
+    wait_or_avoid: [(n, o) => `Chose to wait or avoid the problem in ${n} of ${o} situations`, (n, o) => `اخترت تستنى أو تتجنب المشكلة في ${n} من ${o} مواقف`,
+      "A project manager acts on problems early; waiting usually lets them grow.", "مدير المشروع بيتعامل مع المشاكل بدري؛ الانتظار غالبًا بيكبّرها."],
+    act_before_analysis: [(n, o) => `Acted before analysing in ${n} of ${o} situations`, (n, o) => `اتصرفت قبل ما تحلل الموقف في ${n} من ${o} مواقف`,
+      "When the facts are not clear, the first step is to assess or find the root cause.", "لما الصورة مش واضحة، أول خطوة إنك تقيّم الموقف أو تدوّر على السبب الجذري."],
+    order_instead_of_involve: [(n, o) => `Gave an order where involving people was better in ${n} of ${o} situations`, (n, o) => `أصدرت أمر في مواقف كان الأفضل فيها إشراك الناس، ${n} من ${o}`,
+      "Prefer facilitating, coaching and agreeing with the team over telling them what to do.", "فضّل التيسير والتوجيه والاتفاق مع الفريق بدل إنك تقولهم يعملوا إيه."],
+    formal_process_in_agile: [(n, o) => `Used formal change control in agile work in ${n} of ${o} situations`, (n, o) => `استخدمت إجراءات التغيير الرسمية في شغل agile في ${n} من ${o} مواقف`,
+      "In agile, changes usually go through the product owner and the backlog.", "في agile، التغييرات غالبًا بتمشي من خلال الـ product owner والـ backlog."],
+  };
+  const decItems = (decisions.items || []).filter((d) => PAT[d.pattern]);
+  const decHtml = decItems.length ? decItems.map((d) => { const p = PAT[d.pattern]; return `<div style="margin-bottom:10px">
+      <p style="font-size:15px;margin:0"><strong>${esc((ar ? p[1] : p[0])(d.count, d.of))}</strong></p>
+      <p class="muted" style="font-size:13px;margin:2px 0 0">${esc(ar ? p[3] : p[2])}</p></div>`; }).join("")
+    + `<p class="muted" style="font-size:12px">${ar ? "آخر 90 يوم، من أسئلة المواقف اللي جاوبتها. مبني على كلمات الاختيارات، فهو مؤشر مش حكم." : "Last 90 days, from the situational questions you answered. Based on the wording of the options, so it is a hint, not a verdict."}</p>` : "";
+
   // Learner profile summary
   const profileHtml = profile && (profile.weakestTask || profile.dominantErrorType) ? `<div class="card"><h2>${S.lang === "ar" ? "ملخص مستواك" : "Your learning summary"}</h2>
     ${profile.strongestTask ? `<p style="font-size:14px"><strong>${S.lang === "ar" ? "أقوى مهمة:" : "Strongest task:"}</strong> ${esc(taskName(profile.strongestTask.code))}</p>` : ""}
@@ -1623,8 +1646,9 @@ async function analyticsView() {
     ${domItems.length ? `<div class="card"><h2>${t("domainAnalytics")}</h2>${domItems.map(masteryBar).join("")}</div>` : ""}
     ${diffItems.length ? `<div class="card"><h2>${t("difficultyAnalytics")}</h2>${diffItems.map(diffRow).join("")}</div>` : ""}
     ${taskMasteryHtml ? `<div class="card"><h2>${S.lang === "ar" ? "إتقان المهام" : "Task mastery"}</h2>${taskMasteryHtml}</div>` : ""}
+    ${decHtml ? `<div class="card" id="decisions"><h2>${ar ? "نمط قراراتك" : "Your decision patterns"}</h2>${decHtml}</div>` : ""}
     ${errHtml ? `<div class="card"><h2>${S.lang === "ar" ? "ليه بتغلط؟" : "Why you get questions wrong"}</h2>${errHtml}</div>` : ""}
-    ${!domItems.length && !diffItems.length && !taskMasteryHtml && !errHtml ? `<p class="muted">${t("noStats")}</p>` : ""}
+    ${!domItems.length && !diffItems.length && !taskMasteryHtml && !errHtml && !decHtml ? `<p class="muted">${t("noStats")}</p>` : ""}
     <p class="muted">${t("estimate")}</p>`);
   $("#redoWrong")?.addEventListener("click", () => startPractice({ mode: "incorrect_only", questionCount: 20 }));
   $("#trainWeak")?.addEventListener("click", () => startPractice({ mode: "adaptive", questionCount: 10, taskCodes: [profile.weakestTask.code] }));

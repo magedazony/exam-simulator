@@ -814,6 +814,11 @@ export class ApiStore extends PsqlStore {
   }
 
   /** Error type distribution for a user. */
+  /** Decision patterns over the last 90 days, with real counts. */
+  async decisionPatterns(userId: string): Promise<Array<Record<string, unknown>>> {
+    return (await this.one<Array<Record<string, unknown>>>(`SELECT decision_patterns(${lit.uuid(userId)});`)) ?? [];
+  }
+
   async errorDistribution(userId: string): Promise<Array<Record<string, unknown>>> {
     return (await this.one<Array<Record<string, unknown>>>(`SELECT error_summary(${lit.uuid(userId)});`)) ?? [];
   }

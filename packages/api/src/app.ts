@@ -590,6 +590,9 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
     body: { items: await store.errorDistribution(c.claims.sub) },
   }));
 
+  /** GET /me/decision-patterns — how often the learner falls into each decision pattern */
+  add('GET', '/me/decision-patterns', async (c) => ({ status: 200, body: { items: await store.decisionPatterns(c.claims.sub) } }));
+
   /** POST /me/errors — classify errors for a batch of responses */
   add('POST', '/me/errors', async (c) => {
     const rows = c.body as unknown[];
