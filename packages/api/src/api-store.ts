@@ -457,6 +457,13 @@ export class ApiStore extends PsqlStore {
     );
   }
 
+  /** Code and English stem of the latest version of every question, for near-duplicate checks. */
+  async bankStems(): Promise<Array<{ publicCode: string; stem: string }>> {
+    return (await this.one<Array<{ publicCode: string; stem: string }>>(`SELECT coalesce(jsonb_agg(jsonb_build_object('publicCode', q.public_code, 'stem', v.stem)), '[]'::jsonb)
+      FROM questions q JOIN LATERAL (SELECT stem FROM question_versions w WHERE w.question_id = q.id ORDER BY w.version_no DESC LIMIT 1) v ON true
+      WHERE q.status IS DISTINCT FROM 'archived';`)) ?? [];
+  }
+
   async existingStems(normalized: string[]): Promise<string[]> {
     return await this.one<string[]>(`SELECT existing_stems(${lit.json(normalized)});`) ?? [];
   }

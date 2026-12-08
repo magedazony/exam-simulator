@@ -16,7 +16,7 @@ certificates, plans and access codes, and Google Play purchase verification.
 
 | Area | State |
 |---|---|
-| Question bank | `content/pmp-question-bank-complete.xlsx`: 774 questions (single 667, multiple 44, numeric 20, matching 17, ordering 14, hotspot 12) and 10 case studies with 38 linked questions. 633 rows are AI-assisted and **need subject-matter and Arabic language review** before real candidates see them. A full import into an empty database is tested (774 valid, 0 invalid, every question gets its own code). What a live database holds depends on what was imported there. |
+| Question bank | `content/pmp-question-bank-complete.xlsx`: 769 questions (single 662, multiple 44, numeric 20, matching 17, ordering 14, hotspot 12; 5 near-duplicates removed on 8 December 2026) and 10 case studies with 38 linked questions. 631 rows are AI-assisted and **need subject-matter and Arabic language review** before real candidates see them. A full import into an empty database is tested (769 valid, 0 invalid, every question gets its own code). What a live database holds depends on what was imported there. |
 | Trial site | Render free web service + Neon free database, from `render.yaml`: development mode, emails printed to the log, demo content. For showing and trying only, not for paying candidates. See DEPLOY.md for a production setup. |
 | Payments | Google Play one-time passes (products API, acknowledged and consumed after the grant). Restore re-checks the token with Google. Apple purchases are refused until an App Store server verifier exists. No web card payments, no refund/revocation notifications yet. |
 | Mobile | PWA + Android Trusted Web Activity wrapper. No native Flutter app (decided: one web code base). iOS not built. |
@@ -417,7 +417,7 @@ Candidate app in a browser (7 tests, headless Chrome)
 
 ## Not yet done
 
-- The question bank (774 rows) is real content but mostly AI-assisted: it
+- The question bank (769 rows) is real content but mostly AI-assisted: it
   needs subject-matter and Arabic language review before launch. The tests
   still use the synthetic bank in `db/seed/` plus the real bank in the
   journey test.

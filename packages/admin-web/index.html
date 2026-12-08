@@ -181,7 +181,7 @@ const AR = {
   "Single-use codes for training courses and partners. Each code gives one pass. Codes are shown once; only a fingerprint of each is stored, so copy them before leaving this page.": "أكواد تُستخدم مرة واحدة للكورسات والشركاء. كل كود يمنح باقة واحدة. تظهر الأكواد مرة واحدة ولا تُحفظ إلا بصمة لكل كود، فانسخها قبل مغادرة الصفحة.",
   "Days of access": "أيام الوصول", "How many": "العدد", "Batch name": "اسم الدفعة", "Cairo course, January 2027": "كورس القاهرة، يناير 2027", "Redeem by (optional)": "آخر موعد للتفعيل (اختياري)", "Create codes": "إنشاء الأكواد",
   "Give a pass to a person": "منح باقة لشخص", "For example a replacement after a refund dispute or a partner account. It starts when any current pass ends.": "مثلاً تعويض بعد نزاع على استرداد أو حساب شريك. تبدأ عند انتهاء أي باقة حالية.", "Days": "الأيام", "Give pass": "منح الباقة",
-  "Enter a three-letter currency code and a price, such as EGP and 499.00.": "أدخل رمز عملة من ثلاثة أحرف وسعراً، مثل EGP و499.00.", "Price saved.": "تم حفظ السعر.", "{n} codes created for “{label}”. Copy them now; they are not shown again.": "تم إنشاء {n} كود للدفعة «{label}». انسخها الآن؛ لن تظهر مرة أخرى.",
+  "Enter a three-letter currency code and a price, such as EGP and 499.00.": "أدخل رمز عملة من ثلاثة أحرف وسعراً، مثل EGP و499.00.", "Price saved.": "تم حفظ السعر.", "{n} new questions are worded almost like existing ones. Check the rows marked “warning” before importing.": "{n} سؤال جديد صياغته قريبة جدًا من أسئلة موجودة. راجع الصفوف المكتوب عليها «warning» قبل الاستيراد.", "{n} codes created for “{label}”. Copy them now; they are not shown again.": "تم إنشاء {n} كود للدفعة «{label}». انسخها الآن؛ لن تظهر مرة أخرى.",
   "No account with this email.": "لا يوجد حساب بهذا البريد.", "{email} has access until {date}.": "لدى {email} وصول حتى {date}.",
   // audit log
   "Audit log": "سجل التدقيق", "Every staff action and access change, newest first. Entries cannot be edited or deleted.": "كل إجراءات فريق العمل وتغييرات الوصول، الأحدث أولاً. لا يمكن تعديل السجلات أو حذفها.",
@@ -668,7 +668,7 @@ function importView() {
       }
       const pub = commit && $("#pubnow") && $("#pubnow").checked;
       // The server takes up to 500 rows a request; send bigger files in parts and add up the reports.
-      const r = { summary: { valid: 0, invalid: 0, duplicates: 0, update: 0, committed: 0, updated: 0, published: 0, publishFailed: 0 }, rows: [], publishFailed: [] };
+      const r = { summary: { similar: 0, valid: 0, invalid: 0, duplicates: 0, update: 0, committed: 0, updated: 0, published: 0, publishFailed: 0 }, rows: [], publishFailed: [] };
       for (let i = 0; i < payload.length; i += 100) {
         const part = await api("POST", "/admin/imports", { rows: payload.slice(i, i + 100), commit, updateExisting: $("#upd").checked, translateOnly: $("#tronly").checked, applyKey: !!($("#applykey") && $("#applykey").checked), ...(pub ? { publishNow: true, reviewedConfirmed: true, originalityDeclared: true } : {}) });
         for (const k of Object.keys(r.summary)) r.summary[k] += part.summary[k] || 0;
@@ -683,6 +683,7 @@ function importView() {
       }
       const sum = r.summary;
       $("#report").innerHTML = `<div class="panel"><h2>${commit ? t("Imported") : t("Check result")}: ${t("{v} valid, {i} invalid, {d} duplicates", { v: sum.valid, i: sum.invalid, d: sum.duplicates })}${sum.update ? t(", {u} existing questions to update", { u: sum.update }) : ""}${commit ? t(", {c} stored as drafts", { c: sum.committed }) + (sum.updated ? t(", {u} existing questions updated", { u: sum.updated }) : "") : ""}${sum.published ? t(", {p} published", { p: sum.published }) : ""}</h2>
+        ${sum.similar ? `<p class="msg info">${esc(t("{n} new questions are worded almost like existing ones. Check the rows marked “warning” before importing.", { n: sum.similar }))}</p>` : ""}
         ${r.publishFailed.length ? `<p class="msg err">${esc(t("{n} could not be published (missing answer key or explanation): {codes}", { n: r.publishFailed.length, codes: r.publishFailed.map((f) => f.publicCode || f.id).join(", ") }))}</p>` : ""}
         ${table(r.rows, [["Row", (x) => x.row], ["Result", (x) => pill(x.status)], ["Problems", (x) => esc(x.errors.map((e) => e.field + ": " + e.message).join("; "))]])}</div>`;
       $("#commit").disabled = commit || (sum.valid + (sum.update || 0)) === 0;

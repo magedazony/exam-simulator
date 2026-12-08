@@ -6,6 +6,7 @@
 
 export const AR_MESSAGES: Record<string, string> = {
   // study tools, coach, billing restore, certificates
+  'Case studies need a pass': 'دراسات الحالة تحتاج باقة مدفوعة',
   'The store could not be reached. Please try again': 'تعذّر الاتصال بالمتجر. حاول مرة أخرى',
   'must be 1–500 characters': 'يجب أن يكون من 1 إلى 500 حرف',
   'Answer the question first, then ask the coach': 'أجب عن السؤال أولًا، ثم اسأل المدرب',

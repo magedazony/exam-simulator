@@ -161,6 +161,8 @@ describe('production rehearsal on an empty database', { skip: configured ? false
       const html = await legal.text();
       assert.ok(html.includes(en) && html.includes(ar) && html.includes('help@example.test') && !html.includes('{{'), path);
     }
+    const landing = await (await fetch(`${BASE}/`)).text();
+    assert.ok(!landing.includes('{{') && landing.includes('help@example.test'), 'landing placeholders filled');
     const page = await fetch(`${BASE}/app`);
     assert.equal(page.status, 200);
     assert.match(page.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/);

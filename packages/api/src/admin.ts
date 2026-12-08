@@ -548,6 +548,21 @@ export function adminRoutes({ store, blueprintCode, exhibitUrl, now }: AdminDeps
       report.push({ row: r.row, status: 'valid', errors: [] });
     }
 
+    // Near duplicates: a new question worded almost like one in the bank or earlier in this file.
+    // A warning only: the row stays valid, so staff decide.
+    const fresh = report.map((r, i) => (r.status === 'valid' ? i : -1)).filter((i) => i >= 0);
+    let similar = 0;
+    if (fresh.length) {
+      const bank = (await store.bankStems()).map((b) => ({ label: String(b.publicCode), shape: stemShape(b.stem) }));
+      const seen: Array<{ label: string; shape: ReturnType<typeof stemShape> }> = [];
+      for (const i of fresh) {
+        const shape = stemShape(String(checked[i]!.doc!.stem));
+        const hit = [...bank, ...seen].find((b) => nearDuplicate(shape, b.shape));
+        if (hit) { report[i]!.errors.push({ field: 'stem', message: `warning: worded almost like ${hit.label}` }); similar++; }
+        seen.push({ label: `row ${report[i]!.row}`, shape });
+      }
+    }
+
     const committed: Array<{ row: number; versionId: string; publicCode: unknown }> = [];
     let updated = 0;
     const toPublish: string[] = [];
@@ -586,7 +601,7 @@ export function adminRoutes({ store, blueprintCode, exhibitUrl, now }: AdminDeps
     return {
       status: 200,
       body: {
-        summary: { rows: rows.length, valid: count('valid'), invalid: count('invalid'), duplicates: count('duplicate'), update: count('update'), skipped: count('skipped'), updated, committed: committed.length, published: published ? published.published.length : 0, publishFailed: published ? published.failed.length : 0 },
+        summary: { rows: rows.length, similar, valid: count('valid'), invalid: count('invalid'), duplicates: count('duplicate'), update: count('update'), skipped: count('skipped'), updated, committed: committed.length, published: published ? published.published.length : 0, publishFailed: published ? published.failed.length : 0 },
         rows: report,
         committed,
         publishFailed: published ? published.failed : [],
@@ -965,3 +980,22 @@ export function adminRoutes({ store, blueprintCode, exhibitUrl, now }: AdminDeps
 
   return routes;
 }
+
+/** Words and letter pairs of a stem, for a cheap near-duplicate test. */
+function stemShape(stem: string): { words: Set<string>; pairs: Map<string, number>; size: number } {
+  const t = stem.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const pairs = new Map<string, number>();
+  for (let i = 0; i < t.length - 1; i++) { const p = t.slice(i, i + 2); pairs.set(p, (pairs.get(p) ?? 0) + 1); }
+  return { words: new Set(t.split(' ').filter(Boolean)), pairs, size: Math.max(0, t.length - 1) };
+}
+
+/** True when two stems share most words and most letter pairs (Dice coefficient of 0.82 or more). */
+function nearDuplicate(a: ReturnType<typeof stemShape>, b: ReturnType<typeof stemShape>): boolean {
+  let common = 0;
+  for (const w of a.words) if (b.words.has(w)) common++;
+  if (common / (a.words.size + b.words.size - common || 1) < 0.5) return false;
+  let shared = 0;
+  for (const [p, n] of a.pairs) shared += Math.min(n, b.pairs.get(p) ?? 0);
+  return (2 * shared) / (a.size + b.size || 1) >= 0.82;
+}
+
