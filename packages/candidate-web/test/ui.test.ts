@@ -44,7 +44,7 @@ describe('candidate app in a browser', { skip: configured ? false : 'PGDATABASE 
       service: new MockExamService(store),
       now: () => Date.now(),
       mailer: (m) => outbox.push(m),
-      config: { ...DEFAULT_APP_CONFIG, tokenSecret: 'candidate-ui-test-secret-not-for-production', authRateLimit: 500, site: { termsUrl: 'https://example.test/terms', privacyUrl: 'https://example.test/privacy', supportEmail: 'help@example.test' } },
+      config: { ...DEFAULT_APP_CONFIG, tokenSecret: 'candidate-ui-test-secret-not-for-production', authRateLimit: 500, site: { termsUrl: 'https://example.test/terms', privacyUrl: 'https://example.test/privacy', supportEmail: 'help@example.test', payment: { wallet: '01001234567', instapay: 'examsim@instapay', whatsapp: '201001234567' } } },
       candidatePage: readFileSync(new URL('../index.html', import.meta.url), 'utf8'),
       webFiles: buildWebFiles(new URL('../', import.meta.url), {
         appName: 'Exam Simulator', shortName: 'Exam Sim', publicUrl: 'https://exam.example.test',
@@ -252,6 +252,14 @@ describe('candidate app in a browser', { skip: configured ? false : 'PGDATABASE 
     await page.selectOption('#region', 'EG');
     await page.waitForSelector('[data-plan=pass30] .price');
     assert.match(await page.textContent('[data-plan=pass30] .price'), /499/);
+    // Pay by transfer: amount, wallet and InstaPay, and a WhatsApp message with the plan and account email.
+    await page.click('[data-pay=pass30]');
+    await page.waitForSelector('#paybox');
+    const box = await page.textContent('#paybox');
+    assert.ok(box.includes('01001234567') && box.includes('examsim@instapay') && /499/.test(box), box);
+    const wa = await page.getAttribute('#paybox a', 'href');
+    assert.ok(wa!.startsWith('https://wa.me/201001234567?text='), wa!);
+    assert.match(decodeURIComponent(wa!), /@example\.test/, 'the message carries the account email');
 
     await page.fill('#code', 'AAAA-BBBB-CCCC');
     await page.click('#redeem button[type=submit]');

@@ -1216,6 +1216,7 @@ async function planView() {
   const play = await playBilling();
   const region = S.region || (S.lang === "ar" ? "EG" : "INTL");
   const [acc, plans] = await Promise.all([api("GET", "/me/access"), api("GET", "/plans?region=" + region)]);
+  if (!S.me) S.me = await api("GET", "/me").catch(() => null);
   // Google Play product ids may be stored on any region's price row.
   let playItems = new Map();
   if (play) {
@@ -1236,7 +1237,7 @@ async function planView() {
     const item = playItems.get(p.code);
     const price = p.kind === "free" ? ""
       : play ? (item ? `<span class="big price">${esc(playPrice(item.price))}</span><button class="primary" data-buy="${esc(item.sku)}">${t("buy")}</button>` : `<span class="muted">${t("notOnSale")}</span>`)
-      : p.price ? `<span class="big price">${esc(money(p.price))}</span>` : `<span class="muted">${t("notOnSale")}</span>`;
+      : p.price ? `<span class="big price">${esc(money(p.price))}</span>${S.site?.payment ? `<button class="primary" data-pay="${esc(p.code)}">${S.lang === "ar" ? "طريقة الدفع" : "How to pay"}</button>` : ""}` : `<span class="muted">${t("notOnSale")}</span>`;
     const inc = p.includes || ["simulator"];
     const ar = S.lang === "ar";
     const what = inc.includes("course") && inc.includes("simulator") ? (ar ? "الكورس المسجّل + المحاكي" : "Recorded course + simulator")
@@ -1253,7 +1254,25 @@ async function planView() {
     <h2>${t("plansTitle")}</h2>
     ${play ? "" : `<label>${t("region")}<select id="region">${Object.entries(T[S.lang].regions).map(([k, v]) => `<option value="${k}"${k === region ? " selected" : ""}>${v}</option>`).join("")}</select></label>`}
     <div class="plans">${plans.items.map(card).join("")}</div>
-    ${play ? `<p class="note">${t("playNote")}</p>` : `<p class="note">${t("buyNote")}</p>`}<p class="note">${t("notice")}</p>`);
+    ${play ? `<p class="note">${t("playNote")}</p>` : S.site?.payment ? "" : `<p class="note">${t("buyNote")}</p>`}<p class="note">${t("notice")}</p>`);
+  // Manual payment: transfer, send the receipt on WhatsApp, receive an access code to redeem above.
+  document.querySelectorAll("[data-pay]").forEach((b) => (b.onclick = () => {
+    const ar = S.lang === "ar", pay = S.site.payment, plan = plans.items.find((x) => x.code === b.dataset.pay);
+    const card = b.closest(".plan"), old = document.getElementById("paybox"); if (old) old.remove();
+    const amount = money(plan.price), title = card.querySelector("h2").textContent;
+    const msg = (ar ? `السلام عليكم، حوّلت ${amount} لباقة: ${title}. إيميل حسابي: ${S.me?.email || ""}. مرفق صورة التحويل.` : `Hello, I transferred ${amount} for: ${title}. My account email: ${S.me?.email || ""}. The receipt is attached.`);
+    const wa = `https://wa.me/${pay.whatsapp}?text=${encodeURIComponent(msg)}`;
+    card.insertAdjacentHTML("beforeend", `<div id="paybox" class="msg info" style="margin-top:10px;font-size:15px">
+      <b>${ar ? "الدفع بالتحويل" : "Pay by transfer"}</b>
+      <ol style="margin:6px 0;padding-inline-start:20px">
+        <li>${ar ? "حوّل" : "Transfer"} <b>${esc(amount)}</b> ${ar ? "على:" : "to:"}
+          ${pay.wallet ? `<div>${ar ? "فودافون كاش / محفظة:" : "Vodafone Cash / wallet:"} <b dir="ltr">${esc(pay.wallet)}</b></div>` : ""}
+          ${pay.instapay ? `<div>InstaPay: <b dir="ltr">${esc(pay.instapay)}</b></div>` : ""}</li>
+        <li>${ar ? "ابعت صورة التحويل على واتساب مع إيميل حسابك." : "Send the receipt on WhatsApp with your account email."}
+          <div style="margin-top:6px"><a class="btn small" href="${esc(wa)}" target="_blank" rel="noopener">${ar ? "إرسال على واتساب" : "Send on WhatsApp"}</a></div></li>
+        <li>${ar ? "هيوصلك كود تفعيل، اكتبه في خانة «كود الوصول» فوق." : "You will receive an access code: enter it in the access code box above."}</li>
+      </ol></div>`);
+  }));
   if ($("#region")) $("#region").onchange = () => { S.region = $("#region").value; render(); };
   document.querySelectorAll("[data-buy]").forEach((b) => (b.onclick = async () => {
     b.disabled = true;

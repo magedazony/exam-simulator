@@ -107,6 +107,11 @@ export function loadSettings(env: Record<string, string | undefined>): ServerSet
   // The app serves its own /terms and /privacy pages; TERMS_URL / PRIVACY_URL override them.
   const own = (page: string) => (publicUrl ? `${publicUrl.replace(/\/+$/, '')}/${page}` : '');
   app.site = { termsUrl: url('TERMS_URL') || own('terms'), privacyUrl: url('PRIVACY_URL') || own('privacy'), supportEmail: (env.SUPPORT_EMAIL ?? '').trim() };
+  // Manual payment by transfer (Vodafone Cash or another wallet, InstaPay), with WhatsApp for the receipt.
+  const pay = { wallet: (env.PAY_WALLET ?? '').trim(), instapay: (env.PAY_INSTAPAY ?? '').trim(), whatsapp: (env.PAY_WHATSAPP ?? '').replace(/[^0-9]/g, '') };
+  if (pay.whatsapp && !/^[1-9][0-9]{7,14}$/.test(pay.whatsapp)) problems.push('PAY_WHATSAPP must be a phone number with the country code, such as 201001234567');
+  if ((pay.wallet || pay.instapay) && !pay.whatsapp) problems.push('PAY_WHATSAPP is required with PAY_WALLET or PAY_INSTAPAY, so buyers can send the receipt');
+  if (pay.wallet || pay.instapay) app.site.payment = Object.fromEntries(Object.entries(pay).filter(([, v]) => v));
   // Protected course videos (optional): Bunny Stream library and its token authentication key.
   const bunnyLib = (env.BUNNY_LIBRARY_ID ?? '').trim(), bunnyKey = (env.BUNNY_TOKEN_KEY ?? '').trim();
   if ((bunnyLib === '') !== (bunnyKey === '')) problems.push('BUNNY_LIBRARY_ID and BUNNY_TOKEN_KEY go together');

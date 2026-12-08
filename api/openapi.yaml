@@ -1300,6 +1300,14 @@ paths:
                   termsUrl: { type: string }
                   privacyUrl: { type: string }
                   supportEmail: { type: string }
+                  payment:
+                    type: object
+                    description: Manual payment by transfer, shown on the plans page when set (PAY_WALLET, PAY_INSTAPAY, PAY_WHATSAPP).
+                    additionalProperties: false
+                    properties:
+                      wallet: { type: string }
+                      instapay: { type: string }
+                      whatsapp: { type: string }
   /health:
     get:
       tags: [system]
