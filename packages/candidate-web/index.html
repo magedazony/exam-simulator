@@ -504,16 +504,28 @@ function authView(kind) {
     reset: `<h1>${t("resetTitle")}</h1><label>${t("newPassword")}<input id="password" type="password" autocomplete="new-password" minlength="10" required><span class="muted">${t("pwHint")}</span></label><button class="primary" type="submit">${t("save")}</button>`,
   };
   shell(`<form class="card auth" id="auth">${forms[kind]}<div id="msg"></div></form><p class="note">${t("notice")}</p>`);
+  let busy = false;
   $("#auth").onsubmit = async (ev) => {
     ev.preventDefault();
+    // One request at a time: a second sign-in would reuse the same code and be refused.
+    if (busy) return;
+    busy = true; $("#auth button.primary").disabled = true;
     const show = (k, text) => ($("#msg").innerHTML = `<p class="msg ${k}">${esc(text)}</p>`);
     try {
       if (kind === "signin") {
         const body = { email: $("#email").value.trim(), password: $("#password").value };
-        if (!$("#otp-wrap").hidden && $("#otp").value.trim()) body.otp = $("#otp").value.trim();
+        if ($("#otp").value.trim()) body.otp = $("#otp").value.trim();
         let tk;
         try { tk = await raw("POST", "/auth/login", body); }
-        catch (e) { if (e.code === "mfa_required") { $("#otp-wrap").hidden = false; $("#otp").focus(); } throw e; }
+        catch (e) {
+          if (e.code === "mfa_required" && $("#otp-wrap").hidden) {
+            // Password is right; the second step is expected, so this is a prompt, not an error.
+            $("#otp-wrap").hidden = false; $("#otp").focus();
+            return show("ok", S.lang === "ar" ? "كلمة المرور صحيحة. اكتب الكود اللي ظاهر في تطبيق المصادقة واضغط دخول." : "Password accepted. Type the code from your authenticator app and sign in.");
+          }
+          if (e.code === "invalid_otp") { $("#otp").value = ""; $("#otp").focus(); }
+          throw e;
+        }
         S.access = tk.accessToken; S.refresh = tk.refreshToken;
         await afterSignIn();
       } else if (kind === "register") {
@@ -528,6 +540,7 @@ function authView(kind) {
         flash("ok", t("resetDone")); location.hash = "#signin";
       }
     } catch (e) { show("err", errText(e)); }
+    finally { busy = false; const b = $("#auth button.primary"); if (b) b.disabled = false; }
   };
 }
 async function verifyEmail() {

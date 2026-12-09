@@ -40,6 +40,7 @@ import {
   totpStep,
   verifyTotp,
   isRecoveryCode,
+  normalizeOtp,
   newRecoveryCodes,
   normalizeAccessCode,
   signExhibitUrl,
@@ -401,15 +402,16 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
     if (!user.emailVerifiedAt) throw new HttpError(401, 'email_not_verified', 'Verify your email address before signing in');
     let mfa = false;
     if (user.totpEnabled) {
-      if (c.body.otp === undefined) throw new HttpError(401, 'mfa_required', 'Enter the code from your authenticator app');
-      if (isRecoveryCode(c.body.otp)) {
+      if (c.body.otp === undefined || (typeof c.body.otp === 'string' && c.body.otp.trim() === '')) throw new HttpError(401, 'mfa_required', 'Enter the code from your authenticator app');
+      const otp = normalizeOtp(c.body.otp);
+      if (isRecoveryCode(otp)) {
         // A recovery code stands in for the authenticator once.
-        if (!await store.useRecoveryCode(user.id, hashToken(c.body.otp.trim().toLowerCase()))) {
+        if (!await store.useRecoveryCode(user.id, hashToken(otp.trim().toLowerCase()))) {
           throw new HttpError(401, 'invalid_otp', 'The code is not valid or was already used');
         }
       } else {
         const state = await store.totpState(user.id);
-        const step = verifyTotp(decryptSecret(state.secretEnc!, totpKey), c.body.otp, deps.now(), state.lastStep);
+        const step = verifyTotp(decryptSecret(state.secretEnc!, totpKey), otp, deps.now(), state.lastStep);
         if (step === null || !await store.useTotpStep(user.id, step)) {
           throw new HttpError(401, 'invalid_otp', 'The code is not valid or was already used');
         }

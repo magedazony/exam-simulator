@@ -275,14 +275,18 @@ function loginView(step) {
     <label>${t("Code from authenticator app, or a recovery code")}<input id="otp" autocomplete="one-time-code" placeholder="123456"></label>
     <div id="msg"></div><button class="primary" type="submit">${t("Sign in")}</button><button type="button" class="langbtn" data-lang>${S.lang === "ar" ? "English" : "العربية"}</button></form>`;
   $("[data-lang]").onclick = () => { setLang(S.lang === "ar" ? "en" : "ar"); loginView(); };
+  let busy = false;
   $("#login").onsubmit = async (ev) => {
     ev.preventDefault();
+    // One sign-in at a time: a second submit would reuse the same code and be refused.
+    if (busy) return;
+    busy = true; $("#login button.primary").disabled = true;
     const body = { email: $("#email").value.trim(), password: $("#password").value };
     const otp = $("#otp").value.trim();
     if (otp) body.otp = otp;
     try {
-      const t = await raw("POST", "/auth/login", body);
-      S.access = t.accessToken; S.refresh = t.refreshToken;
+      const tk = await raw("POST", "/auth/login", body);
+      S.access = tk.accessToken; S.refresh = tk.refreshToken;
       S.me = await api("GET", "/me");
       if (S.me.language) setLang(S.me.language);
       if (!has("content_author", "content_reviewer", "administrator")) { S.access = null; throw new ApiError(403, { title: t("This account has no staff role") }); }
@@ -294,6 +298,9 @@ function loginView(step) {
     } catch (e) {
       const text = e.code === "mfa_required" ? t("Enter the code from your authenticator app.") : e instanceof ApiError ? e.describe() : t("Cannot reach the server.");
       $("#msg").innerHTML = `<p class="msg err">${esc(text)}</p>`;
+      if (e.code === "mfa_required" || e.code === "invalid_otp") { $("#otp").value = ""; $("#otp").focus(); }
+    } finally {
+      busy = false; const b = $("#login button.primary"); if (b) b.disabled = false;
     }
   };
 }
