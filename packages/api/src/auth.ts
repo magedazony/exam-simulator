@@ -162,7 +162,20 @@ export const totpStep = (nowMs: number): number => Math.floor(nowMs / 30_000);
  * drift). Returns the matching step, or null. Steps at or before `lastStep`
  * are refused so a code cannot be replayed.
  */
+/**
+ * Authenticator codes as people actually type or paste them: Arabic-Indic or
+ * Persian digits, and spaces or dashes ("123 456") become plain "123456".
+ */
+export function normalizeOtp(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  const ascii = value.replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0)).trim();
+  const digits = ascii.replace(/[\s-]/g, '');
+  return /^\d{6}$/.test(digits) ? digits : ascii;
+}
+
 export function verifyTotp(secret: Buffer, code: unknown, nowMs: number, lastStep: number): number | null {
+  code = normalizeOtp(code);
   if (typeof code !== 'string' || !/^\d{6}$/.test(code)) return null;
   const now = totpStep(nowMs);
   for (const step of [now - 1, now, now + 1]) {

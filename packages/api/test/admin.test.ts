@@ -13,7 +13,7 @@ import { ApiStore } from '../src/api-store.ts';
 import { PgPool } from '../../exam-store/src/pg-wire.ts';
 import { DEFAULT_APP_CONFIG, createApp } from '../src/app.ts';
 import type { Mail } from '../src/app.ts';
-import { hashPassword, totpCode, totpStep, verifyTotp } from '../src/auth.ts';
+import { hashPassword, normalizeOtp, totpCode, totpStep, verifyTotp } from '../src/auth.ts';
 
 const configured = Boolean(process.env.PGDATABASE);
 const SECRET = 'admin-test-secret-not-for-production';
@@ -147,6 +147,12 @@ describe('staff tools', { skip: configured ? false : 'PGDATABASE is not set; see
     assert.equal(verifyTotp(secret, code, now + 90_000, 0), null); // too old
     assert.equal(verifyTotp(secret, code, now, totpStep(now)), null); // already used
     assert.equal(verifyTotp(secret, '12345', now, 0), null);
+    // Codes as typed on an Arabic keyboard or copied with a space still work.
+    const arabic = code.replace(/\d/g, (d) => String.fromCharCode(0x0660 + Number(d)));
+    assert.equal(verifyTotp(secret, arabic, now, 0), totpStep(now));
+    assert.equal(verifyTotp(secret, `${code.slice(0, 3)} ${code.slice(3)}`, now, 0), totpStep(now));
+    assert.equal(normalizeOtp(' ١٢٣ ٤٥٦ '), '123456');
+    assert.equal(normalizeOtp('k7m2-q9xd'), 'k7m2-q9xd'); // recovery codes keep their dash
   });
 
   it('keeps students out and requires two-factor sign-in for staff', async () => {
