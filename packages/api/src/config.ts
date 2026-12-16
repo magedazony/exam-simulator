@@ -112,6 +112,19 @@ export function loadSettings(env: Record<string, string | undefined>): ServerSet
   if (pay.whatsapp && !/^[1-9][0-9]{7,14}$/.test(pay.whatsapp)) problems.push('PAY_WHATSAPP must be a phone number with the country code, such as 201001234567');
   if ((pay.wallet || pay.instapay) && !pay.whatsapp) problems.push('PAY_WHATSAPP is required with PAY_WALLET or PAY_INSTAPAY, so buyers can send the receipt');
   if (pay.wallet || pay.instapay) app.site.payment = Object.fromEntries(Object.entries(pay).filter(([, v]) => v));
+  // WhatsApp channel and group shown on the landing page and the home screen.
+  // Defaults are the owner's own links; set WHATSAPP_CHANNEL_URL / WHATSAPP_GROUP_URL to change them, or to "off" to hide one.
+  const wa = (name: string, fallback: string, pattern: RegExp) => {
+    const v = (env[name] ?? fallback).trim();
+    if (v === 'off' || v === '') return '';
+    if (!pattern.test(v)) { problems.push(`${name} must be a WhatsApp link (${pattern.source})`); return ''; }
+    return v;
+  };
+  const community = {
+    channel: wa('WHATSAPP_CHANNEL_URL', 'https://whatsapp.com/channel/0029VbEVrqBADTON0F6IOX3H', /^https:\/\/(www\.)?whatsapp\.com\/channel\/[A-Za-z0-9]+$/),
+    group: wa('WHATSAPP_GROUP_URL', 'https://chat.whatsapp.com/G5QsWpvGAYX0vr9wiVCZXe', /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+$/),
+  };
+  if (community.channel || community.group) app.site.community = Object.fromEntries(Object.entries(community).filter(([, v]) => v));
   // Protected course videos (optional): Bunny Stream library and its token authentication key.
   const bunnyLib = (env.BUNNY_LIBRARY_ID ?? '').trim(), bunnyKey = (env.BUNNY_TOKEN_KEY ?? '').trim();
   if ((bunnyLib === '') !== (bunnyKey === '')) problems.push('BUNNY_LIBRARY_ID and BUNNY_TOKEN_KEY go together');

@@ -153,8 +153,12 @@ describe('production rehearsal on an empty database', { skip: configured ? false
     assert.equal((await fetch(`${BASE}/sw.js`)).status, 200);
     const links = (await (await fetch(`${BASE}/.well-known/assetlinks.json`)).json()) as Array<{ target: { package_name: string } }>;
     assert.equal(links[0]!.target.package_name, 'com.example.exam');
-    const site = (await (await fetch(`${BASE}/api/v1/site`)).json()) as Record<string, string>;
-    assert.deepEqual(site, { termsUrl: 'https://exam.example.test/terms', privacyUrl: 'https://exam.example.test/privacy', supportEmail: 'help@example.test' });
+    const site = (await (await fetch(`${BASE}/api/v1/site`)).json()) as Record<string, unknown>;
+    assert.deepEqual(site, { termsUrl: 'https://exam.example.test/terms', privacyUrl: 'https://exam.example.test/privacy', supportEmail: 'help@example.test',
+      community: { channel: 'https://whatsapp.com/channel/0029VbEVrqBADTON0F6IOX3H', group: 'https://chat.whatsapp.com/G5QsWpvGAYX0vr9wiVCZXe' } });
+    // The landing page shows the WhatsApp band with both links.
+    const home = await (await fetch(`${BASE}/`)).text();
+    assert.ok(home.includes('id="community"') && home.includes('chat.whatsapp.com/G5QsWpvGAYX0vr9wiVCZXe'));
     for (const [path, en, ar] of [['/terms', 'Terms of use', 'شروط الاستخدام'], ['/privacy', 'Privacy policy', 'سياسة الخصوصية']] as const) {
       const legal = await fetch(`${BASE}${path}`);
       assert.equal(legal.status, 200, path);

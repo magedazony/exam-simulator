@@ -1308,6 +1308,13 @@ paths:
                       wallet: { type: string }
                       instapay: { type: string }
                       whatsapp: { type: string }
+                  community:
+                    type: object
+                    description: WhatsApp channel and group links (WHATSAPP_CHANNEL_URL, WHATSAPP_GROUP_URL).
+                    additionalProperties: false
+                    properties:
+                      channel: { type: string }
+                      group: { type: string }
   /me/decision-patterns:
     get:
       tags: [results]

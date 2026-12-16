@@ -18,12 +18,26 @@ export interface WebSettings {
   appName: string;
   shortName: string;
   publicUrl: string;
-  site: { termsUrl: string; privacyUrl: string; supportEmail: string; payment?: { wallet?: string; instapay?: string; whatsapp?: string } };
+  site: { termsUrl: string; privacyUrl: string; supportEmail: string; payment?: { wallet?: string; instapay?: string; whatsapp?: string }; community?: { channel?: string; group?: string } };
   /** Android package name and SHA-256 fingerprints of its signing certificates, for /.well-known/assetlinks.json. */
   android: { packageName: string; certSha256: string[] } | null;
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+/** The WhatsApp channel and group band on the landing page; empty when neither link is set. */
+function community(c?: { channel?: string; group?: string }): string {
+  if (!c || (!c.channel && !c.group)) return '';
+  const btn = (href: string | undefined, en: string, ar: string, primary = false) => (href
+    ? `<a class="btn${primary ? ' primary' : ''} large" href="${esc(href)}" target="_blank" rel="noopener" data-lang="en">${en}</a><a class="btn${primary ? ' primary' : ''} large" href="${esc(href)}" target="_blank" rel="noopener" data-lang="ar">${ar}</a>`
+    : '');
+  return `<section id="community" class="section"><div class="wrap" style="text-align:center;max-width:640px">
+    <h2 class="section-title" data-lang="en">Study with us on WhatsApp</h2><h2 class="section-title" data-lang="ar">ذاكر معانا على واتساب</h2>
+    <p data-lang="en">A daily question with its explanation, exam tips and news in the channel; questions and discussion with other candidates in the group.</p>
+    <p data-lang="ar">سؤال يومي بشرحه ونصايح للامتحان وأخبار المحاكي في القناة، وأسئلة ونقاش مع باقي الطلبة في الجروب.</p>
+    <div class="cta-row" style="justify-content:center">${btn(c.channel, 'Follow the channel', 'تابع القناة', true)}${btn(c.group, 'Join the group', 'انضم للجروب')}</div>
+  </div></section>`;
+}
+
 const TYPES: Record<string, string> = { png: 'image/png', svg: 'image/svg+xml' };
 
 /** Builds every public web file once, at start-up. Paths are fixed: nothing is read from the request. */
@@ -70,6 +84,7 @@ export function buildWebFiles(dir: URL, s: WebSettings): Map<string, WebFile> {
     .replaceAll('{{PUBLIC_URL}}', esc(s.publicUrl))
     .replaceAll('{{YEAR}}', String(new Date().getUTCFullYear()))
     .replaceAll('{{SUPPORT_EMAIL}}', esc(s.site.supportEmail || ''))
+    .replace('{{COMMUNITY}}', community(s.site.community))
     .replace('{{TERMS_LINK}}', link(s.site.termsUrl, 'Terms of use · شروط الاستخدام'))
     .replace('{{PRIVACY_LINK}}', link(s.site.privacyUrl, 'Privacy · الخصوصية'))
     .replace('{{SUPPORT_LINK}}', s.site.supportEmail ? link(`mailto:${s.site.supportEmail}`, esc(s.site.supportEmail)) : '');
