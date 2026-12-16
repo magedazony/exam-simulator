@@ -72,6 +72,8 @@ h2.section-title {
 
 /* ── Bilingual toggle ─────────────────────────────────────────────────── */
 [data-lang] { display: none; }
+/* Buttons and other styled elements set their own display; keep the other language hidden anyway. */
+html:not([lang="en"]) [data-lang="en"], html:not([lang="ar"]) [data-lang="ar"] { display: none !important; }
 html[lang="en"] [data-lang="en"],
 html[lang="ar"] [data-lang="ar"] { display: revert; }
 
@@ -296,6 +298,8 @@ details > div { padding: 0 20px 16px; color: var(--muted); font-size: 15px; }
       <a class="nav-link" href="#pricing" data-lang="ar">الأسعار</a>
       <a class="nav-link" href="#faq" data-lang="en">FAQ</a>
       <a class="nav-link" href="#faq" data-lang="ar">أسئلة شائعة</a>
+      <a class="nav-link" href="#community" data-lang="en">WhatsApp</a>
+      <a class="nav-link" href="#community" data-lang="ar">واتساب</a>
       <a class="btn" href="/app#login" data-lang="en">Sign in</a>
       <a class="btn" href="/app#login" data-lang="ar">تسجيل الدخول</a>
       <button class="btn" id="lang" type="button">العربية</button>
