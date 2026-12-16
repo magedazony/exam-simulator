@@ -133,6 +133,7 @@ html[lang="ar"] [data-lang="ar"] { display: revert; }
   padding: 24px;
 }
 @media (max-width: 720px) { #hero .illustration { display: none; } }
+#hero .byline { margin: 0 0 10px; font-size: 15px; opacity: .85; letter-spacing: .2px; }
 #hero h1 {
   font-size: clamp(28px, 5vw, 46px);
   line-height: 1.15;
@@ -309,6 +310,8 @@ details > div { padding: 0 20px 16px; color: var(--muted); font-size: 15px; }
   <div class="wrap">
     <div class="inner">
       <div class="copy">
+        <p class="byline" data-lang="en"><strong>Qarar</strong> · every exam question is a decision · Prepared by Eng. Maged</p>
+        <p class="byline" data-lang="ar"><strong>قرار</strong> · كل سؤال في الامتحان قرار · إعداد م. ماجد</p>
         <h1 data-lang="en">Get PMP-ready, one question at a time</h1>
         <h1 data-lang="ar">استعد لاختبار PMP، سؤالاً بعد سؤال</h1>
         <p class="lead" data-lang="en">A score of 68% tells you nothing to study. "You escalated too early in 5 of 7 situations" does. Practice questions with explanations, case studies, full 180-question mock exams and a report of your decision patterns, for the July 2026 exam, in Arabic and English.</p>
@@ -702,7 +705,7 @@ details > div { padding: 0 20px 16px; color: var(--muted); font-size: 15px; }
 <!-- ── Footer ─────────────────────────────────────────────────────────── -->
 <footer id="footer">
   <div class="wrap">
-    <span>© {{YEAR}} {{APP_NAME}}</span>
+    <span>© {{YEAR}} {{APP_NAME}} · <span data-lang="en">Prepared by Eng. Maged</span><span data-lang="ar">إعداد م. ماجد</span></span>
     {{TERMS_LINK}}
     {{PRIVACY_LINK}}
     {{SUPPORT_LINK}}

@@ -18,7 +18,7 @@ export interface SmtpConfig {
   security: 'starttls' | 'tls' | 'none';
   user?: string;
   password?: string;
-  /** Sender, such as "Exam Simulator <no-reply@example.com>". */
+  /** Sender, such as "Qarar <no-reply@example.com>". */
   from: string;
   heloName: string;
   timeoutMs: number;
@@ -189,7 +189,7 @@ export async function sendSmtp(cfg: SmtpConfig, msg: OutgoingMessage): Promise<v
 }
 
 /** The text of an account email, in both languages, with the person's language first. */
-export function accountEmail(mail: Mail, publicUrl: string, product = 'Exam Simulator'): OutgoingMessage {
+export function accountEmail(mail: Mail, publicUrl: string, product = 'Qarar'): OutgoingMessage {
   const appUrl = `${publicUrl}/app`;
   const link = mail.purpose === 'welcome'
     ? appUrl
