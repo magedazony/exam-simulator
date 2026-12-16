@@ -123,8 +123,8 @@ export function loadSettings(env: Record<string, string | undefined>): ServerSet
   app.publicUrl = publicUrl;
   if (production && (!app.site.termsUrl || !app.site.privacyUrl)) problems.push('TERMS_URL and PRIVACY_URL are required in production: candidates must be able to read what they accept');
 
-  const appName = (env.APP_NAME ?? 'Qarar | قرار').trim();
-  const shortName = (env.APP_SHORT_NAME ?? (env.APP_NAME ? appName : 'Qarar')).trim().slice(0, 12);
+  const appName = (env.APP_NAME ?? 'Qarar Simulator | محاكي قرار').trim();
+  const shortName = (env.APP_SHORT_NAME ?? (env.APP_NAME ? appName : 'Qarar Sim')).trim().slice(0, 12);
   if (/\bPMI\b|\bPMP\b/i.test(appName)) problems.push('APP_NAME must not contain PMI or PMP: those are PMI trademarks and the stores reject such names without permission');
   let android: ServerSettings['android'] = null;
   if (env.ANDROID_PACKAGE) {

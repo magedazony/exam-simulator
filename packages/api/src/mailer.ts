@@ -189,7 +189,7 @@ export async function sendSmtp(cfg: SmtpConfig, msg: OutgoingMessage): Promise<v
 }
 
 /** The text of an account email, in both languages, with the person's language first. */
-export function accountEmail(mail: Mail, publicUrl: string, product = 'Qarar'): OutgoingMessage {
+export function accountEmail(mail: Mail, publicUrl: string, product = 'Qarar Simulator'): OutgoingMessage {
   const appUrl = `${publicUrl}/app`;
   const link = mail.purpose === 'welcome'
     ? appUrl
