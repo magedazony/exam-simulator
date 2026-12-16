@@ -149,7 +149,7 @@ describe('production rehearsal on an empty database', { skip: configured ? false
     assert.equal(root.status, 200);
     assert.match(await root.text(), /href="\/app#register"/); // landing page links into the app
     const manifest = (await (await fetch(`${BASE}/app/manifest.webmanifest`)).json()) as { name: string };
-    assert.equal(manifest.name, 'Qarar | قرار');
+    assert.equal(manifest.name, 'Qarar Simulator | محاكي قرار');
     assert.equal((await fetch(`${BASE}/sw.js`)).status, 200);
     const links = (await (await fetch(`${BASE}/.well-known/assetlinks.json`)).json()) as Array<{ target: { package_name: string } }>;
     assert.equal(links[0]!.target.package_name, 'com.example.exam');

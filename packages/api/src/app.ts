@@ -88,7 +88,7 @@ export const DEFAULT_APP_CONFIG: Omit<AppConfig, 'tokenSecret'> = {
   authRateLimit: 10,
   /** Large enough for an import of 500 questions, or one 1 MiB image as base64. */
   maxBodyBytes: 2 * 1024 * 1024,
-  mfaIssuer: 'Qarar',
+  mfaIssuer: 'Qarar Simulator',
   freeDailyPractice: 15,
   trustProxyHops: 0,
   hsts: false,
