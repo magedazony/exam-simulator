@@ -842,4 +842,51 @@ describe('staff tools', { skip: configured ? false : 'PGDATABASE is not set; see
     assert.equal(store.query(`SELECT count(*) FROM mfa_recovery_codes WHERE user_id = '${STAFF.reviewer.id}';`), '0');
     assert.equal(store.query(`SELECT count(*) FROM audit_logs WHERE action IN ('user.roles', 'user.mfa_reset');`), '2');
   });
+
+  it('lets administrators reset passwords, disable, end access and delete accounts, but not their own', async () => {
+    const made = await call('POST', '/admin/users', tk('admin'), { email: 'managed@example.test', days: 30 });
+    assert.equal(made.status, 201);
+    const id = made.body.id as string;
+    const login = async (password: string) => (await call('POST', '/auth/login', undefined, { email: 'managed@example.test', password })).status;
+    assert.equal(await login(made.body.temporaryPassword), 200);
+
+    // Only administrators, never on yourself.
+    assert.equal((await call('POST', `/admin/users/${id}/password`, tk('author'))).status, 403);
+    for (const [m, path, body] of [['POST', 'password', undefined], ['PUT', 'status', { status: 'disabled' }]] as const) {
+      assert.equal((await call(m, `/admin/users/${STAFF.admin.id}/${path}`, tk('admin'), body)).body.code, 'self_action');
+    }
+    assert.equal((await call('DELETE', `/admin/users/${STAFF.admin.id}`, tk('admin'))).body.code, 'self_action');
+
+    // New temporary password: the old one stops working.
+    const reset = await call('POST', `/admin/users/${id}/password`, tk('admin'));
+    assert.equal(reset.status, 200);
+    assert.notEqual(reset.body.temporaryPassword, made.body.temporaryPassword);
+    assert.equal(await login(made.body.temporaryPassword), 401);
+    assert.equal(await login(reset.body.temporaryPassword), 200);
+
+    // Disable blocks sign-in; enable restores it.
+    assert.equal((await call('PUT', `/admin/users/${id}/status`, tk('admin'), { status: 'paused' })).status, 422);
+    const off = await call('PUT', `/admin/users/${id}/status`, tk('admin'), { status: 'disabled' });
+    assert.equal(off.status, 200);
+    assert.equal(await login(reset.body.temporaryPassword), 401);
+    assert.equal((await call('PUT', `/admin/users/${id}/status`, tk('admin'), { status: 'active' })).status, 200);
+    assert.equal(await login(reset.body.temporaryPassword), 200);
+
+    // End paid access now.
+    const listed = (await call('GET', '/admin/users?q=managed@', tk('admin'))).body.items[0];
+    assert.equal(listed.access.entitled, true);
+    const ended = await call('POST', `/admin/users/${id}/end-access`, tk('admin'));
+    assert.equal(ended.status, 200);
+    assert.equal(ended.body.ended, 1);
+    assert.equal(ended.body.access.entitled, false);
+
+    // Delete: personal data gone, cannot sign in, not listed.
+    assert.equal((await call('DELETE', `/admin/users/${id}`, tk('admin'))).status, 204);
+    assert.equal(await login(reset.body.temporaryPassword), 401);
+    assert.equal((await call('GET', '/admin/users?q=managed@', tk('admin'))).body.items.length, 0);
+    assert.equal(store.query(`SELECT status || ' ' || (email LIKE 'deleted-%') FROM users WHERE id = '${id}';`), 'deleted true');
+    assert.equal((await call('DELETE', `/admin/users/${id}`, tk('admin'))).status, 404);
+    assert.equal(store.query(`SELECT count(*) FROM audit_logs WHERE entity_id = '${id}' AND action IN
+      ('user.password_reset_by_admin', 'user.disable', 'user.enable', 'user.access_end', 'user.erase_by_admin');`), '5');
+  });
 });
