@@ -136,12 +136,15 @@ site) keeps whatever was imported into it: check Admin → Questions before
 importing again.
 
 1. **Questions.** The master file is `content/pmp-question-bank-complete.xlsx`
-   (825 questions, 10 case studies; see its "Read me" sheet). Import it safely:
+   (840 questions, 10 case studies; see its "Read me" sheet). Import it safely:
    back up the database first (Neon: create a branch or restore point), run
    **Check rows** (a dry run that writes nothing) and read every warning,
    review the "Key changes" sheet before applying answer keys, and import
-   without "Publish right away" so reviewers publish from Bulk review. 687
+   without "Publish right away" so reviewers publish from Bulk review. 702
    rows are AI-assisted and need subject-matter and Arabic language review.
+   Each daily batch of new questions is also saved alone as
+   `content/daily/YYYY-MM-DD.xlsx`; import just that file the same way
+   (Check rows, import without publishing, then review).
    Authors can also write or import questions (Import accepts Excel,
    CSV and JSON). `content/starter-drafts.xlsx` holds 52 original drafts, two
    per task, drafted with AI help, as a starting point for reviewers; each goes through expert review and language review, then
