@@ -68,7 +68,7 @@ tr.click:hover td { background: var(--primary-soft); }
 .pill.expert_review, .pill.language_qa { color: var(--warn); border-color: var(--warn); background: var(--warn-soft); }
 .pill.approved { color: var(--primary); border-color: var(--primary); background: var(--primary-soft); }
 .pill.published, .pill.valid, .pill.active { color: var(--good); border-color: var(--good); background: var(--good-soft); }
-.pill.withdrawn, .pill.invalid, .pill.retired { color: var(--bad); border-color: var(--bad); background: var(--bad-soft); }
+.pill.withdrawn, .pill.invalid, .pill.retired, .pill.disabled { color: var(--bad); border-color: var(--bad); background: var(--bad-soft); }
 .pill.duplicate { color: var(--warn); border-color: var(--warn); }
 .msg { padding: 9px 12px; border-radius: 6px; }
 .msg.err { background: var(--bad-soft); color: var(--bad); }
@@ -104,7 +104,7 @@ tr.click:hover td { background: var(--primary-soft); }
 const S = { access: null, refresh: null, me: null, blueprint: null, flash: null, pendingLogin: null, lang: "en" };
 const API = "/api/v1";
 const STATES = ["draft", "expert_review", "language_qa", "approved", "published", "withdrawn"];
-const STATE_NAMES = { draft: "Draft", expert_review: "Expert review", language_qa: "Language and QA", approved: "Approved", published: "Published", withdrawn: "Withdrawn" };
+const STATE_NAMES = { disabled: "Disabled", draft: "Draft", expert_review: "Expert review", language_qa: "Language and QA", approved: "Approved", published: "Published", withdrawn: "Withdrawn" };
 const CHECKS = [["technical", "Technically correct"], ["outlineMapping", "Mapped to the right task and domain"], ["language", "Plain, clear language"], ["ambiguity", "Ask cannot be read two ways"], ["singleAnswer", "Exactly one defensible answer"], ["distractors", "Distractors plausible and wrong"], ["difficulty", "Difficulty matches its label"], ["biasFairness", "No bias or unfair advantage"]];
 
 // Interface text. English is the key; AR holds the Arabic. Question content is
@@ -173,6 +173,15 @@ const AR = {
   "wrong_answer": "الإجابة خاطئة", "ambiguous": "أكثر من إجابة مناسبة", "typo": "خطأ في الكتابة", "outdated": "معلومة قديمة", "other": "أخرى",
   // users
   "Email contains": "البريد يحتوي على", "Search": "بحث", "Changing roles signs the person out. Reset two-factor sign-in only after confirming who is asking, for example by phone; they enrol again at next sign-in.": "تغيير الأدوار يُخرج الشخص من حسابه. لا تُعِد ضبط التحقق بخطوتين إلا بعد التأكد من هوية صاحب الطلب، مثلاً بالهاتف؛ وسيعيد الإعداد عند الدخول التالي.",
+  "New password, disable and delete all sign the person out. You cannot use them on your own account. Deleting removes the person's personal data and cannot be undone.": "كلمة السر الجديدة والإيقاف والحذف كلها بتسجّل خروج الشخص. لا يمكنك استخدامها على حسابك. الحذف يمسح البيانات الشخصية ولا يمكن التراجع عنه.",
+  "Last sign-in": "آخر دخول", "Never": "لم يدخل بعد", "Access": "الوصول", "until": "حتى", "Free": "مجاني", "New password": "كلمة سر جديدة", "End access": "إنهاء الوصول", "Enable": "تفعيل", "Disable": "إيقاف", "Delete": "حذف", "Disabled": "موقوف",
+  "Set a new temporary password for {email}? Their current password stops working and they are signed out.": "تعيين كلمة سر مؤقتة جديدة لـ {email}؟ كلمة السر الحالية ستتوقف ويتم تسجيل خروجه.",
+  "New password set. Copy the message now: the password is not shown again.": "تم تعيين كلمة السر. انسخ الرسالة الآن: كلمة السر لن تظهر مرة أخرى.",
+  "Disable this account? The person is signed out and cannot sign in until you enable it again.": "إيقاف هذا الحساب؟ سيتم تسجيل خروج الشخص ولن يستطيع الدخول حتى تفعّله مرة أخرى.",
+  "Account disabled.": "تم إيقاف الحساب.", "Account enabled.": "تم تفعيل الحساب.",
+  "End this person's paid access now? Payment records are kept.": "إنهاء الوصول المدفوع لهذا الشخص الآن؟ سجلات الدفع ستبقى.", "Access ended.": "تم إنهاء الوصول.",
+  "This deletes the account and the person's personal data. It cannot be undone. Type the email to confirm:": "سيتم حذف الحساب والبيانات الشخصية ولا يمكن التراجع. اكتب الإيميل للتأكيد:",
+  "The email did not match. Nothing was deleted.": "الإيميل غير مطابق. لم يتم حذف أي شيء.", "Account deleted.": "تم حذف الحساب.",
   "Roles": "الأدوار", "Two-factor": "التحقق بخطوتين", "Off": "متوقف", "Save roles": "حفظ الأدوار", "Reset two-factor": "إعادة ضبط التحقق بخطوتين", "Roles saved.": "تم حفظ الأدوار.", "Two-factor sign-in reset. The person enrols again at next sign-in.": "تمت إعادة ضبط التحقق بخطوتين. سيعيد الشخص الإعداد عند الدخول التالي.",
   // plans and access
   "Egypt": "مصر", "Gulf countries": "دول الخليج", "Other countries": "دول أخرى", "Prices": "الأسعار", "Plan": "الخطة", "Length": "المدة", "{n} days": "{n} يوماً", "Not set": "غير محدد",
@@ -822,10 +831,20 @@ async function usersView() {
     <button class="primary" type="submit">${t("Create account")}</button></div><div id="nu-out"></div></form>
     <form class="panel" id="user-search"><div class="row"><label style="flex:1">${t("Email contains")}<input id="uq" dir="ltr" value="${esc(q)}"></label><button type="submit">${t("Search")}</button></div></form>
     <div class="panel"><p class="muted">${t("Changing roles signs the person out. Reset two-factor sign-in only after confirming who is asking, for example by phone; they enrol again at next sign-in.")}</p>
-    ${table(r.items, [["Email", (u) => `<span dir="ltr">${esc(u.email)}</span>`], ["Roles", (u) => `<div class="row" data-user="${u.id}">${ROLE_NAMES.map(([k, n]) => `<label class="inline"><input type="checkbox" value="${k}"${u.roles.includes(k) ? " checked" : ""}> ${t(n)}</label>`).join("")}</div>`],
+    <p class="muted">${t("New password, disable and delete all sign the person out. You cannot use them on your own account. Deleting removes the person's personal data and cannot be undone.")}</p>
+    <div id="pw-out"></div>
+    ${table(r.items, [["Email", (u) => `<span dir="ltr">${esc(u.email)}</span>${u.status !== "active" ? " " + pill(u.status) : ""}<br><span class="muted">${t("Last sign-in")}: ${u.lastSignInAt ? esc(new Date(u.lastSignInAt).toLocaleDateString(dateFmt())) : t("Never")}</span>`],
+      ["Access", (u) => (u.access && u.access.entitled ? `${esc(u.access.planCode)}<br><span class="muted">${t("until")} ${esc(new Date(u.access.endsAt).toLocaleDateString(dateFmt()))}</span>` : `<span class="muted">${t("Free")}</span>`)],
+      ["Roles", (u) => `<div class="row" data-user="${u.id}">${ROLE_NAMES.map(([k, n]) => `<label class="inline"><input type="checkbox" value="${k}"${u.roles.includes(k) ? " checked" : ""}> ${t(n)}</label>`).join("")}</div>`],
       ["Two-factor", (u) => (u.mfaEnabled ? pill("active") : `<span class="muted">${t("Off")}</span>`)],
       ["Email confirmed", (u) => (u.emailVerified ? pill("active") : `<button data-verify="${u.id}">${t("Confirm email")}</button>`)],
-      ["", (u) => `<button data-save-roles="${u.id}">${t("Save roles")}</button> ${u.mfaEnabled && u.id !== S.me.id ? `<button class="danger" data-reset="${u.id}">${t("Reset two-factor")}</button>` : ""}`]])}</div>`);
+      ["", (u) => `<div class="row" style="gap:6px;flex-wrap:wrap"><button data-save-roles="${u.id}">${t("Save roles")}</button>`
+        + (u.id === S.me.id ? "" :
+          (u.mfaEnabled ? `<button class="danger" data-reset="${u.id}">${t("Reset two-factor")}</button>` : "")
+          + `<button data-password="${u.id}" data-email="${esc(u.email)}">${t("New password")}</button>`
+          + (u.access && u.access.entitled ? `<button data-end-access="${u.id}">${t("End access")}</button>` : "")
+          + `<button data-status="${u.id}" data-to="${u.status === "disabled" ? "active" : "disabled"}">${t(u.status === "disabled" ? "Enable" : "Disable")}</button>`
+          + `<button class="danger" data-delete="${u.id}" data-email="${esc(u.email)}">${t("Delete")}</button>`) + "</div>"]])}</div>`);
   $("#user-search").onsubmit = (ev) => { ev.preventDefault(); location.hash = "#users?q=" + encodeURIComponent($("#uq").value.trim()); };
   $("#new-user").onsubmit = async (ev) => {
     ev.preventDefault();
@@ -849,6 +868,33 @@ async function usersView() {
   }));
   document.querySelectorAll("[data-reset]").forEach((b) => (b.onclick = async () => {
     try { await api("POST", `/admin/users/${b.dataset.reset}/mfa-reset`); flash("ok", t("Two-factor sign-in reset. The person enrols again at next sign-in.")); render(); } catch (e) { showError(e); }
+  }));
+  document.querySelectorAll("[data-password]").forEach((b) => (b.onclick = async () => {
+    if (!confirm(t("Set a new temporary password for {email}? Their current password stops working and they are signed out.").replace("{email}", b.dataset.email))) return;
+    try {
+      const r = await api("POST", `/admin/users/${b.dataset.password}/password`);
+      const msg = S.lang === "ar"
+        ? `كلمة السر الجديدة المؤقتة لحسابك:\nالرابط: ${location.origin}/app\nالإيميل: ${b.dataset.email}\nكلمة السر: ${r.temporaryPassword}\nغيّرها من الإعدادات بعد الدخول.`
+        : `Your new temporary password:\nLink: ${location.origin}/app\nEmail: ${b.dataset.email}\nPassword: ${r.temporaryPassword}\nChange it in Settings after signing in.`;
+      $("#pw-out").innerHTML = `<p class="msg ok">${t("New password set. Copy the message now: the password is not shown again.")}</p><textarea id="pw-msg" rows="5" dir="auto" readonly style="width:100%">${esc(msg)}</textarea><button type="button" id="pw-copy">${t("Copy message")}</button>`;
+      $("#pw-copy").onclick = () => { navigator.clipboard?.writeText(msg).then(() => flash("ok", t("Copied."))).catch(() => { $("#pw-msg").select(); }); };
+      $("#pw-out").scrollIntoView({ block: "center" });
+    } catch (e) { showError(e); }
+  }));
+  document.querySelectorAll("[data-status]").forEach((b) => (b.onclick = async () => {
+    const to = b.dataset.to;
+    if (to === "disabled" && !confirm(t("Disable this account? The person is signed out and cannot sign in until you enable it again."))) return;
+    try { await api("PUT", `/admin/users/${b.dataset.status}/status`, { status: to }); flash("ok", t(to === "disabled" ? "Account disabled." : "Account enabled.")); render(); } catch (e) { showError(e); }
+  }));
+  document.querySelectorAll("[data-end-access]").forEach((b) => (b.onclick = async () => {
+    if (!confirm(t("End this person's paid access now? Payment records are kept."))) return;
+    try { await api("POST", `/admin/users/${b.dataset.endAccess}/end-access`); flash("ok", t("Access ended.")); render(); } catch (e) { showError(e); }
+  }));
+  document.querySelectorAll("[data-delete]").forEach((b) => (b.onclick = async () => {
+    const typed = prompt(t("This deletes the account and the person's personal data. It cannot be undone. Type the email to confirm:"), "");
+    if (typed === null) return;
+    if (typed.trim().toLowerCase() !== b.dataset.email.toLowerCase()) { flash("err", t("The email did not match. Nothing was deleted.")); render(); return; }
+    try { await api("DELETE", `/admin/users/${b.dataset.delete}`); flash("ok", t("Account deleted.")); render(); } catch (e) { showError(e); }
   }));
 }
 

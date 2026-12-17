@@ -617,6 +617,22 @@ export class ApiStore extends PsqlStore {
     await this.admin(async () => await this.run(`SELECT admin_reset_mfa(${lit.uuid(userId)}, ${lit.uuid(actorId)});`));
   }
 
+  async adminSetUserStatus(userId: string, actorId: string, status: 'active' | 'disabled'): Promise<void> {
+    await this.admin(async () => await this.run(`SELECT admin_set_user_status(${lit.uuid(userId)}, ${lit.uuid(actorId)}, ${lit.text(status)});`));
+  }
+
+  async adminSetPassword(userId: string, actorId: string, passwordHash: string): Promise<void> {
+    await this.admin(async () => await this.run(`SELECT admin_set_password(${lit.uuid(userId)}, ${lit.uuid(actorId)}, ${lit.text(passwordHash)});`));
+  }
+
+  async adminEndAccess(userId: string, actorId: string, now: string): Promise<number> {
+    return Number(await this.admin(async () => await this.run(`SELECT admin_end_access(${lit.uuid(userId)}, ${lit.uuid(actorId)}, ${ts(now)});`)));
+  }
+
+  async adminEraseUser(userId: string, actorId: string): Promise<void> {
+    await this.admin(async () => await this.run(`SELECT admin_erase_user(${lit.uuid(userId)}, ${lit.uuid(actorId)});`));
+  }
+
   async userAccess(userId: string, now: string): Promise<{ entitled: boolean; planCode: string; endsAt: string | null; practiceUsedToday: number }> {
     return (await this.one(`SELECT user_access(${lit.uuid(userId)}, ${ts(now)});`))!;
   }

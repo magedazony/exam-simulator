@@ -1281,6 +1281,84 @@ paths:
         '204': { description: Reset done }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /admin/users/{userId}:
+    delete:
+      tags: [admin]
+      operationId: adminDeleteUser
+      x-roles: [administrator]
+      description: Deletes the account. Personal data is removed and sessions end; study statistics stay with an anonymous account and payment records stay for accounting. Not allowed on yourself or on the last active administrator.
+      parameters:
+        - { $ref: '#/components/parameters/userId' }
+      responses:
+        '204': { description: Account deleted }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /admin/users/{userId}/password:
+    post:
+      tags: [admin]
+      operationId: adminResetPassword
+      x-roles: [administrator]
+      description: Sets a new temporary password, returned once, and ends all of the person's sessions. Not allowed on yourself.
+      parameters:
+        - { $ref: '#/components/parameters/userId' }
+      responses:
+        '200':
+          description: The temporary password, shown once
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [temporaryPassword]
+                properties:
+                  temporaryPassword: { type: string }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /admin/users/{userId}/status:
+    put:
+      tags: [admin]
+      operationId: adminSetUserStatus
+      x-roles: [administrator]
+      description: Disables an account (sessions end and sign-in is refused) or enables it again. Not allowed on yourself or on the last active administrator.
+      parameters:
+        - { $ref: '#/components/parameters/userId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [active, disabled] }
+      responses:
+        '200':
+          description: The updated user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUser' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /admin/users/{userId}/end-access:
+    post:
+      tags: [admin]
+      operationId: adminEndAccess
+      x-roles: [administrator]
+      description: Ends all of the person's current and future paid access now. Payment records are kept.
+      parameters:
+        - { $ref: '#/components/parameters/userId' }
+      responses:
+        '200':
+          description: How many access periods were ended, and the person's access now
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ended, access]
+                properties:
+                  ended: { type: integer }
+                  access: { type: object }
+        '404': { $ref: '#/components/responses/Problem' }
   /site:
     get:
       tags: [system]
@@ -2420,3 +2498,5 @@ components:
         status: { type: string }
         mfaEnabled: { type: boolean }
         roles: { type: array, items: { type: string } }
+        lastSignInAt: { type: [string, 'null'], format: date-time }
+        access: { type: object }

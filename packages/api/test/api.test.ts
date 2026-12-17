@@ -802,13 +802,14 @@ describe('HTTP API', { skip: configured ? false : 'PGDATABASE is not set; see sc
 
   it('deleting the account ends every session', async () => {
     const carol = await signUp('carol@example.test');
+    const erasedBefore = Number(store.query(`SELECT count(*) FROM users WHERE status = 'deleted';`));
     assert.equal((await call('DELETE', '/me', { token: carol.accessToken })).status, 202);
     assert.equal((await call('GET', '/me', { token: carol.accessToken })).status, 401);
     newMinute();
     assert.equal((await call('POST', '/auth/login', { body: { email: 'carol@example.test', password: 'correct horse battery' } })).status, 401);
     // Personal data is removed, as the privacy policy says; the email can be used again.
     assert.equal(store.query(`SELECT count(*) FROM users WHERE email = 'carol@example.test';`), '0');
-    assert.equal(store.query(`SELECT count(*) FROM users WHERE email LIKE 'deleted-%@deleted.invalid' AND display_name IS NULL AND status = 'deleted';`), '1');
+    assert.equal(store.query(`SELECT count(*) FROM users WHERE email LIKE 'deleted-%@deleted.invalid' AND display_name IS NULL AND status = 'deleted';`), String(erasedBefore + 1));
     assert.equal((await signUp('carol@example.test')).accessToken.length > 0, true, 'the address can sign up again');
   });
 });

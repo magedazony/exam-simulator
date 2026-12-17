@@ -41,6 +41,9 @@ const ADMIN_STATUS: Record<string, number> = {
   case_size: 409,
   case_not_ready: 409,
   self_demote: 409,
+  self_action: 409,
+  last_admin: 409,
+  unknown_status: 422,
   self_reset: 409,
   blueprint_version_exists: 409,
   product_in_use: 409,
@@ -66,6 +69,9 @@ const ADMIN_TITLES: Record<string, string> = {
   unknown_exhibit: 'One of the exhibits does not exist',
   too_many_exhibits: 'Too many exhibits',
   self_demote: 'You cannot remove your own administrator role',
+  self_action: 'You cannot do this to your own account',
+  last_admin: 'Keep at least one active administrator',
+  unknown_status: 'Unknown account status',
   self_reset: 'You cannot reset your own two-factor sign-in',
   unknown_role: 'Unknown role',
   unknown_plan: 'Unknown plan',
@@ -817,6 +823,36 @@ export function adminRoutes({ store, blueprintCode, exhibitUrl, now }: AdminDeps
 
   add('POST', '/admin/users/:userId/mfa-reset', ROLES.admins, async (c) => {
     await run(async () => await store.resetMfa(uuid(c.params.userId), c.claims.sub));
+    return { status: 204 };
+  });
+
+  // A new temporary password, shown once. Ends the person's sessions.
+  add('POST', '/admin/users/:userId/password', ROLES.admins, async (c) => {
+    const id = uuid(c.params.userId);
+    const password = temporaryPassword();
+    await run(async () => await store.adminSetPassword(id, c.claims.sub, hashPassword(password)));
+    return { status: 200, body: { temporaryPassword: password } };
+  });
+
+  // Disable (signs the person out and blocks sign-in) or enable an account.
+  add('PUT', '/admin/users/:userId/status', ROLES.admins, async (c) => {
+    const status = c.body.status;
+    if (status !== 'active' && status !== 'disabled') throw invalid('status', 'must be active or disabled');
+    const id = uuid(c.params.userId);
+    await run(async () => await store.adminSetUserStatus(id, c.claims.sub, status));
+    return { status: 200, body: (await store.findUsers('')).find((u) => u.id === id) ?? { id, status } };
+  });
+
+  // Ends all current and future paid access now (payment records are kept).
+  add('POST', '/admin/users/:userId/end-access', ROLES.admins, async (c) => {
+    const id = uuid(c.params.userId);
+    const ended = await run(async () => await store.adminEndAccess(id, c.claims.sub, now()));
+    return { status: 200, body: { ended, access: await store.userAccess(id, now()) } };
+  });
+
+  // Deletes the account: personal data removed, study statistics kept anonymously.
+  add('DELETE', '/admin/users/:userId', ROLES.admins, async (c) => {
+    await run(async () => await store.adminEraseUser(uuid(c.params.userId), c.claims.sub));
     return { status: 204 };
   });
 
