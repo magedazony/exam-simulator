@@ -186,7 +186,15 @@ describe('candidate app in a browser', { skip: configured ? false : 'PGDATABASE 
 
     const ord = { ...base, type: 'ordering', selectCount: 3, options: [{ id: 'b', text: 'Second' }, { id: 'a', text: 'First' }, { id: 'c', text: 'Third' }] };
     await run(ord, []);
-    await page.click('#qtest li[data-oid="a"] [data-move="-1"]');
+    // Each arrow says which item it moves, so a screen reader does not hear six identical "Move up" buttons.
+    assert.equal(await page.$eval('#qtest li[data-oid="a"] [data-move="-1"]', (el: Element) => el.getAttribute('aria-label')), 'Move up: First');
+    // Keyboard: moving an item up keeps focus on its arrow (so it can be pressed again) and announces the new place.
+    await page.focus('#qtest li[data-oid="a"] [data-move="-1"]');
+    await page.keyboard.press('Enter');
+    assert.deepEqual(await page.evaluate(() => (window as any).shownOrder()), ['a', 'b', 'c']);
+    assert.equal(await page.evaluate(() => (document.activeElement as HTMLElement)?.closest('li')?.dataset.oid), 'a', 'focus stays on the moved item');
+    assert.equal(await page.textContent('#qtest #order-live'), 'Now at position 1 of 3');
+    await page.keyboard.press('Enter'); // already first: nothing moves, nothing breaks
     assert.deepEqual(await page.evaluate(() => (window as any).shownOrder()), ['a', 'b', 'c']);
     await cleanup();
     const shown = await run(ord, ['b', 'a', 'c'], true, { correct: false, correctAnswer: ['a', 'b', 'c'], explanation: { options: [] } });
