@@ -102,6 +102,7 @@ td.hot button[aria-checked="true"] { outline: 3px solid var(--accent, #1f6feb); 
 .opt { display: flex; gap: 10px; align-items: flex-start; text-align: left; font: inherit; line-height: 1.45; padding: 12px 14px; min-height: 48px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; width: 100%; font-weight: 400; justify-content: flex-start; }
 .opt .mark { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--muted); display: grid; place-items: center; font-size: 13px; font-weight: 600; }
 .opt.multi .mark { border-radius: 5px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .opt[aria-checked="true"] { border-color: var(--primary); background: var(--primary-soft); }
 .opt[aria-checked="true"] .mark { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .opt.is-right { border-color: var(--good); background: var(--good-soft); }
@@ -180,7 +181,7 @@ const T = {
     answered: "Questions answered", accuracy: "Accuracy", mocksDone: "Mock exams", streak: "Day streak", weakest: "Weakest domain", strongest: "Strongest domain", recent: "Recent mock scores",
     pTitle: "Practice", pIntro: "Answer one question at a time. The explanation appears after each answer.", mode: "Mode", modes: { quick: "Quick: mixed questions", focused: "Focused: choose domains and approaches", weak_areas: "My weak areas", incorrect_only: "Questions I got wrong", timed: "Timed (80 seconds a question)", adaptive: "Adaptive: targets your weak tasks at the right difficulty" },
     domains: "Domains", approaches: "Approaches", count: "Number of questions", any: "Any", startPractice: "Start practice", noMatch: "No questions match these choices. Choose fewer filters.",
-    ofq: (a, b) => "Question " + a + " of " + b, choose: (n) => "Choose " + n, doOrder: "Put the items in the right order (use the arrows).", doMatch: "Match each item on the left with one on the right.", doNumber: "Type the number.", doHotspot: "Click the right place in the table.", pick: "— choose —", yourAnswer: "Your answer", rightAnswer: "Correct answer", up: "Move up", down: "Move down", check: "Check answer", next: "Next question", finish: "See summary", correct: "Correct", incorrect: "Not correct",
+    ofq: (a, b) => "Question " + a + " of " + b, choose: (n) => "Choose " + n, doOrder: "Put the items in the right order (use the arrows).", doMatch: "Match each item on the left with one on the right.", doNumber: "Type the number.", doHotspot: "Click the right place in the table.", pick: "— choose —", yourAnswer: "Your answer", rightAnswer: "Correct answer", up: "Move up", down: "Move down", movedTo: (a, b) => "Now at position " + a + " of " + b, check: "Check answer", next: "Next question", finish: "See summary", correct: "Correct", incorrect: "Not correct",
     why: "Why", mindset: "Mindset", concept: "Key concept", task: "Task", report: "Report a problem with this question", reportReason: "What is wrong?", reasons: { wrong_answer: "The answer is wrong", ambiguous: "More than one answer fits", typo: "Typo or wording", outdated: "Out of date", other: "Something else" }, send: "Send", reported: "Thank you. Our content team will review it.",
     summary: "Session summary", again: "Practise again", timeLeft: "Time left",
     mTitle: "Mock exam", mIntro: "180 questions in 240 minutes. The exam opens with case studies, and has two 10-minute breaks. When a section closes it cannot be opened again. The exam clock stops during a break.",
@@ -212,7 +213,7 @@ const T = {
     answered: "أسئلة تمت الإجابة عنها", accuracy: "الدقة", mocksDone: "اختبارات تجريبية", streak: "أيام متتالية", weakest: "أضعف مجال", strongest: "أقوى مجال", recent: "آخر نتائج الاختبارات",
     pTitle: "تدريب", pIntro: "أجب عن سؤال واحد في كل مرة. يظهر الشرح بعد كل إجابة.", mode: "النوع", modes: { quick: "سريع: أسئلة متنوعة", focused: "مركّز: اختر المجالات والمناهج", weak_areas: "نقاط ضعفي", incorrect_only: "الأسئلة التي أخطأت فيها", timed: "بوقت محدد (80 ثانية للسؤال)", adaptive: "تكيّفي: يركّز على نقاط ضعفك بالصعوبة المناسبة" },
     domains: "المجالات", approaches: "المناهج", count: "عدد الأسئلة", any: "الكل", startPractice: "ابدأ التدريب", noMatch: "لا توجد أسئلة بهذه الاختيارات. قلّل عوامل التصفية.",
-    ofq: (a, b) => "السؤال " + a + " من " + b, choose: (n) => "اختر " + n, doOrder: "رتّب العناصر بالترتيب الصحيح (استخدم الأسهم).", doMatch: "طابق كل عنصر على اليمين مع عنصر واحد من القائمة.", doNumber: "اكتب الرقم.", doHotspot: "انقر على المكان الصحيح في الجدول.", pick: "— اختر —", yourAnswer: "إجابتك", rightAnswer: "الإجابة الصحيحة", up: "لأعلى", down: "لأسفل", check: "تحقق من الإجابة", next: "السؤال التالي", finish: "عرض الملخص", correct: "إجابة صحيحة", incorrect: "إجابة غير صحيحة",
+    ofq: (a, b) => "السؤال " + a + " من " + b, choose: (n) => "اختر " + n, doOrder: "رتّب العناصر بالترتيب الصحيح (استخدم الأسهم).", doMatch: "طابق كل عنصر على اليمين مع عنصر واحد من القائمة.", doNumber: "اكتب الرقم.", doHotspot: "انقر على المكان الصحيح في الجدول.", pick: "— اختر —", yourAnswer: "إجابتك", rightAnswer: "الإجابة الصحيحة", up: "لأعلى", down: "لأسفل", movedTo: (a, b) => "الآن في الموضع " + a + " من " + b, check: "تحقق من الإجابة", next: "السؤال التالي", finish: "عرض الملخص", correct: "إجابة صحيحة", incorrect: "إجابة غير صحيحة",
     why: "لماذا", mindset: "طريقة التفكير", concept: "المفهوم الأساسي", task: "المهمة", report: "أبلغ عن مشكلة في هذا السؤال", reportReason: "ما المشكلة؟", reasons: { wrong_answer: "الإجابة خاطئة", ambiguous: "أكثر من إجابة مناسبة", typo: "خطأ في الكتابة أو الصياغة", outdated: "معلومة قديمة", other: "شيء آخر" }, send: "إرسال", reported: "شكراً لك. سيراجعه فريق المحتوى.",
     summary: "ملخص الجلسة", again: "تدرّب مرة أخرى", timeLeft: "الوقت المتبقي",
     mTitle: "اختبار تجريبي", mIntro: "180 سؤالاً في 240 دقيقة. يبدأ الاختبار بدراسات الحالة، وفيه استراحتان مدة كل منهما 10 دقائق. القسم المغلق لا يُعاد فتحه. تتوقف ساعة الاختبار أثناء الاستراحة.",
@@ -338,12 +339,13 @@ function questionHtml(q, selected, reveal, feedback) {
     const order = reveal ? key : (selected.length === q.options.length ? selected : q.options.map((o) => o.id));
     const items = order.map((id, i) => {
       const o = byId[id]; if (!o) return "";
+      const label = qLang() === "ar" && hasAr && o.textAr ? o.textAr : o.text;
       const mine = selected.indexOf(id);
       const cls = reveal ? (mine === i ? " is-right" : " is-wrong") : "";
       const yours = reveal && mine >= 0 && mine !== i ? ` <span class="muted">(${t("yourAnswer")}: ${mine + 1})</span>` : "";
-      return `<li class="order-item${cls}" data-oid="${esc(id)}"><strong>${i + 1}.</strong><span class="grow">${bi(o.text, hasAr ? o.textAr : "")}${yours}${why(id)}</span>${reveal ? "" : `<button type="button" class="small" data-move="-1" aria-label="${t("up")}">▲</button><button type="button" class="small" data-move="1" aria-label="${t("down")}">▼</button>`}</li>`;
+      return `<li class="order-item${cls}" data-oid="${esc(id)}"><strong>${i + 1}.</strong><span class="grow">${bi(o.text, hasAr ? o.textAr : "")}${yours}${why(id)}</span>${reveal ? "" : `<button type="button" class="small" data-move="-1" aria-label="${t("up")}: ${esc(label)}">▲</button><button type="button" class="small" data-move="1" aria-label="${t("down")}: ${esc(label)}">▼</button>`}</li>`;
     }).join("");
-    return head + `<p class="muted">${reveal ? t("rightAnswer") : t("doOrder")}</p><ol class="opts order" style="list-style:none;padding:0">${items}</ol></div>`;
+    return head + `<p class="muted">${reveal ? t("rightAnswer") : t("doOrder")}</p><ol class="opts order" style="list-style:none;padding:0">${items}</ol>${reveal ? "" : '<p class="sr-only" id="order-live" aria-live="polite"></p>'}</div>`;
   }
   if (q.type === "matching") {
     const chosen = Object.fromEntries(selected.map((s) => s.split(":")));
@@ -355,7 +357,7 @@ function questionHtml(q, selected, reveal, feedback) {
       const cls = reveal ? (ok ? " is-right" : " is-wrong") : "";
       const control = reveal
         ? `<span class="grow">${right[o.id] && tgt[right[o.id]] ? bi(tgt[right[o.id]].text, hasAr ? tgt[right[o.id]].textAr : "") : ""}${!ok && mine && tgt[mine] ? ` <span class="muted">(${t("yourAnswer")}: ${esc(S.lang === "ar" && tgt[mine].textAr ? tgt[mine].textAr : tgt[mine].text)})</span>` : ""}</span>`
-        : `<select data-left="${esc(o.id)}" aria-label="${esc(o.text)}"><option value="">${t("pick")}</option>${(q.targets || []).map((x) => `<option value="${esc(x.id)}"${mine === x.id ? " selected" : ""}>${esc(qLang() === "ar" && x.textAr ? x.textAr : x.text)}</option>`).join("")}</select>`;
+        : `<select data-left="${esc(o.id)}" aria-label="${esc(qLang() === "ar" && hasAr && o.textAr ? o.textAr : o.text)}"><option value="">${t("pick")}</option>${(q.targets || []).map((x) => `<option value="${esc(x.id)}"${mine === x.id ? " selected" : ""}>${esc(qLang() === "ar" && x.textAr ? x.textAr : x.text)}</option>`).join("")}</select>`;
       return `<div class="match-row${cls}"><span class="grow">${bi(o.text, hasAr ? o.textAr : "")}${why(o.id)}</span>${control}</div>`;
     }).join("");
     return head + `<p class="muted">${t("doMatch")}</p><div class="opts">${rows}</div></div>`;
@@ -760,6 +762,11 @@ function bindOptions(q, initial, onChange) {
       if (b.dataset.move === "-1") list.insertBefore(li, sib); else list.insertBefore(sib, li);
       list.querySelectorAll("li").forEach((x, i) => { const n = x.querySelector("strong"); if (n) n.textContent = i + 1 + "."; });
       sel = [...list.querySelectorAll("li")].map((x) => x.dataset.oid);
+      // Moving the item up takes the focused button out of the page for a moment; put focus back
+      // so keyboard users can press again, and tell screen readers where the item is now.
+      b.focus();
+      const live = document.getElementById("order-live");
+      if (live) live.textContent = t("movedTo", sel.indexOf(li.dataset.oid) + 1, sel.length);
       onChange(sel);
     }));
     return;
