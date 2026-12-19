@@ -55,3 +55,43 @@ describe('daily question batches', () => {
     });
   }
 });
+
+// The counts people read (README, DEPLOY and the bank's own "Read me" sheet) must
+// match the bank. Before 19 December 2026 the "Read me" sheet still said 840
+// questions and 702 AI-assisted rows after two daily batches had been added.
+describe('question bank counts in the docs', () => {
+  const sheets = readXlsxSheets(readFileSync(`${ROOT}content/pmp-question-bank-complete.xlsx`));
+  const bank = gridToDrafts(sheets[0]!.rows);
+  const total = bank.length;
+  const ai = bank.filter((d) => d.aiAssisted === true).length;
+  const types = new Map<string, number>();
+  for (const d of bank) types.set(d.type, (types.get(d.type) ?? 0) + 1);
+  const cases = (sheets.find((s) => s.name === 'Case studies')?.rows ?? []).slice(1).filter((r) => r.some((c) => String(c ?? '').trim())).length;
+  const flat = (s: string) => s.replace(/\s+/g, ' ');
+
+  it('README states the bank total, the per-type counts and the AI-assisted count', () => {
+    const readme = flat(readFileSync(`${ROOT}README.md`, 'utf8'));
+    assert.ok(readme.includes(`pmp-question-bank-complete.xlsx\`: ${total} questions`), `README should say ${total} questions`);
+    for (const [type, n] of types) assert.ok(readme.includes(`${type} ${n}`), `README should say "${type} ${n}"`);
+    assert.ok(readme.includes(`${ai} rows are AI-assisted`), `README should say ${ai} AI-assisted rows`);
+    assert.ok(readme.includes(`(${total} valid, 0 invalid`), `README import line should say ${total} valid`);
+    assert.ok(readme.includes(`question bank (${total} rows)`), `README limits section should say ${total} rows`);
+  });
+
+  it('DEPLOY states the bank total, the case studies and the AI-assisted count', () => {
+    const deploy = flat(readFileSync(`${ROOT}DEPLOY.md`, 'utf8'));
+    assert.ok(deploy.includes(`(${total} questions, ${cases} case studies;`), `DEPLOY should say ${total} questions, ${cases} case studies`);
+    assert.ok(deploy.includes(`${ai} rows are AI-assisted`), `DEPLOY should say ${ai} AI-assisted rows`);
+  });
+
+  it('the "Read me" sheet summary matches the Questions sheet', () => {
+    const readMe = (sheets.find((s) => s.name === 'Read me')?.rows ?? []).map((r) => String(r[0] ?? ''));
+    assert.ok(readMe.length > 0, 'no Read me sheet');
+    assert.ok(readMe[0]!.includes(`${total} questions and ${cases} case studies`), `Read me line 1: ${readMe[0]}`);
+    const typeLine = readMe.find((l) => l.startsWith('Types: ')) ?? '';
+    for (const [type, n] of types) assert.ok(typeLine.includes(`${type} ${n}`), `Read me types line should say "${type} ${n}"`);
+    assert.ok(readMe.some((l) => l.startsWith(`aiAssisted = TRUE on ${ai} rows`)), `Read me should say aiAssisted = TRUE on ${ai} rows`);
+    const latest = readMe.filter((l) => /Now \d+ questions\./.test(l)).pop();
+    if (latest) assert.ok(latest.includes(`Now ${total} questions.`), `last dated Read me line should say Now ${total} questions`);
+  });
+});
