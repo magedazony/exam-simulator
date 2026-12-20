@@ -393,6 +393,26 @@ describe('staff tools', { skip: configured ? false : 'PGDATABASE is not set; see
     assert.equal((await call('POST', '/admin/imports', tk('author'), { rows: [] })).status, 422);
   });
 
+  // Until 20 December 2026 the near-duplicate check kept only a-z and 0-9, so a
+  // question written in Arabic (language "ar") reduced to nothing and was never
+  // flagged, however close it was to another one.
+  it('warns about near-duplicate stems written in Arabic', async () => {
+    const ar = 'يختلف مطوران كبيران علنًا حول تصميم النظام أثناء تخطيط التكرار، وبدأ أعضاء الفريق ينحازون لأحدهما. ماذا ينبغي أن يفعل مدير المشروع أولًا؟';
+    const rows = [
+      draft({ language: 'ar', stem: ar }),
+      // Same question with diacritics, a different alef and one word changed: still a near copy.
+      draft({ language: 'ar', stem: ar.replace('مدير', 'مُدير').replace('أولًا', 'اولا').replace('كبيران', 'خبيران') }),
+      // A different Arabic question must not be flagged.
+      draft({ language: 'ar', stem: 'يطلب الراعي تقريرًا عن حالة المشروع بعد أن تأخر المورد في تسليم المعدات ثلاثة أسابيع. ما الذي ينبغي أن يتضمنه التقرير؟' }),
+    ];
+    const dry = await call('POST', '/admin/imports', tk('author'), { rows });
+    assert.equal(dry.status, 200);
+    assert.deepEqual(dry.body.rows.map((r: Json) => r.status), ['valid', 'valid', 'valid'], JSON.stringify(dry.body.rows));
+    assert.equal(dry.body.summary.similar, 1, JSON.stringify(dry.body.rows));
+    assert.match(dry.body.rows[1].errors[0].message, /warning: worded almost like row 1/);
+    assert.deepEqual(dry.body.rows[2].errors, []);
+  });
+
   it('adds Arabic to questions that already exist when the import is told to update them', async () => {
     const existing = (await call('GET', `/admin/question-versions/${qA.id}`, tk('author'))).body.stem as string;
     const rows = [draft({ stem: existing, stemAr: 'سؤال عربي مضاف إلى سؤال موجود بالفعل في البنك' })];

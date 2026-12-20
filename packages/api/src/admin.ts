@@ -1017,9 +1017,17 @@ export function adminRoutes({ store, blueprintCode, exhibitUrl, now }: AdminDeps
   return routes;
 }
 
-/** Words and letter pairs of a stem, for a cheap near-duplicate test. */
+/**
+ * Words and letter pairs of a stem, for a cheap near-duplicate test. Letters of
+ * any script count (an Arabic stem used to reduce to nothing). Arabic spelling
+ * variants are folded: diacritics and tatweel are dropped, and alef forms,
+ * alef maqsura and taa marbuta are unified.
+ */
 function stemShape(stem: string): { words: Set<string>; pairs: Map<string, number>; size: number } {
-  const t = stem.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const t = stem.normalize('NFKC').toLowerCase()
+    .replace(/[\p{M}\u0640]+/gu, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+    .replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim();
   const pairs = new Map<string, number>();
   for (let i = 0; i < t.length - 1; i++) { const p = t.slice(i, i + 2); pairs.set(p, (pairs.get(p) ?? 0) + 1); }
   return { words: new Set(t.split(' ').filter(Boolean)), pairs, size: Math.max(0, t.length - 1) };
