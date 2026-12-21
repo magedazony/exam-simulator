@@ -629,6 +629,20 @@ export class ApiStore extends PsqlStore {
     return Number(await this.admin(async () => await this.run(`SELECT admin_end_access(${lit.uuid(userId)}, ${lit.uuid(actorId)}, ${ts(now)});`)));
   }
 
+  async dailyBatchesLoaded(): Promise<string[]> {
+    const out = await this.run(`SELECT coalesce(jsonb_agg(file), '[]'::jsonb) FROM daily_batch_loads;`);
+    return JSON.parse(out || '[]') as string[];
+  }
+
+  async dailyBatchActor(): Promise<string | null> {
+    const out = await this.run(`SELECT daily_batch_actor();`);
+    return out ? out : null;
+  }
+
+  async markDailyBatchLoaded(file: string, summary: unknown): Promise<void> {
+    await this.run(`INSERT INTO daily_batch_loads (file, summary) VALUES (${lit.text(file)}, ${lit.json(summary ?? {})}) ON CONFLICT (file) DO NOTHING;`);
+  }
+
   async adminEraseUser(userId: string, actorId: string): Promise<void> {
     await this.admin(async () => await this.run(`SELECT admin_erase_user(${lit.uuid(userId)}, ${lit.uuid(actorId)});`));
   }

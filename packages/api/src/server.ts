@@ -71,6 +71,7 @@ const app = createApp({
   }),
   adminPage: readFileSync(new URL('../../admin-web/index.html', import.meta.url), 'utf8'),
   candidatePage: readFileSync(new URL('../../candidate-web/index.html', import.meta.url), 'utf8'),
+  dailyContentDir: process.env.DAILY_CONTENT === 'off' ? undefined : new URL('../../../content/daily/', import.meta.url).pathname,
 });
 
 const server = createServer(app);

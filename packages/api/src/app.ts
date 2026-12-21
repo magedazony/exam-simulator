@@ -11,6 +11,7 @@ import { ActiveAttemptExistsError } from '../../exam-store/src/ports.ts';
 import type { StoredResult } from '../../exam-store/src/ports.ts';
 import { MockExamError } from '../../exam-store/src/service.ts';
 import type { MockExamService } from '../../exam-store/src/service.ts';
+import { loadDailyBatches } from './daily-content.ts';
 import { adminRoutes } from './admin.ts';
 import { courseRoutes } from './course.ts';
 import { coachReply } from './coach.ts';
@@ -130,6 +131,8 @@ export interface AppDeps {
   config: AppConfig;
   /** HTML of the admin panel, served at /admin. Optional. */
   adminPage?: string;
+  /** Folder of daily question batches (YYYY-MM-DD.xlsx) imported and published at start-up. */
+  dailyContentDir?: string;
   /** HTML of the candidate web app, served at /app. Optional. */
   candidatePage?: string;
   /** Verifies App Store and Google Play purchases. Defaults to refusing them until configured. */
@@ -198,7 +201,7 @@ interface Route {
   handler: Handler;
 }
 
-export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResponse) => void {
+export function createApp(deps: AppDeps): ((req: IncomingMessage, res: ServerResponse) => void) & { dailyLoad: () => Promise<unknown> } {
   const { store, service, config } = deps;
   const iso = (ms = deps.now()): string => new Date(ms).toISOString();
   const safeJson = <T>(s: string | null | undefined, fallback: T): T => { try { return s ? JSON.parse(s) as T : fallback; } catch { return fallback; } };
@@ -1133,7 +1136,15 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
     return { status: 202 };
   });
 
-  for (const r of adminRoutes({ store, blueprintCode: config.blueprintCode, exhibitUrl, now: () => iso() })) add(r.method, r.path, r.handler, r.options);
+  let dailyLoad: Promise<unknown> = Promise.resolve([]);
+  const adminList = adminRoutes({ store, blueprintCode: config.blueprintCode, exhibitUrl, now: () => iso() });
+  for (const r of adminList) add(r.method, r.path, r.handler, r.options);
+  // Daily question batches go live by themselves (owner's request); see daily-content.ts.
+  if (deps.dailyContentDir && deps.adminPage) {
+    const importRoute = adminList.find((r) => r.method === 'POST' && r.path === '/admin/imports')!;
+    dailyLoad = loadDailyBatches({ store, dir: deps.dailyContentDir, adminPage: deps.adminPage, importRoute, log: (e) => deps.log?.(e as unknown as AccessLogEntry) })
+      .catch((e: unknown) => { deps.logError?.(`daily batches not loaded: ${e instanceof Error ? e.message : String(e)}`); return []; });
+  }
   for (const r of courseRoutes({ store, now: () => iso(), access, bunny: config.bunny, publicUrl: config.publicUrl ?? '' })) add(r.method, r.path, r.handler, r.options);
 
   // ---------------------------------------------------------------- Notifications
@@ -1416,7 +1427,7 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
   const CANDIDATE_CSP =
     "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self' blob: https://www.youtube-nocookie.com https://www.youtube.com https://iframe.mediadelivery.net; media-src 'self' https:; object-src 'self' blob:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'";
 
-  return (req, res) => {
+  return Object.assign((req: IncomingMessage, res: ServerResponse) => {
     const path = (req.url ?? '/').split('?')[0];
     const started = Date.now();
     const requestId = randomUUID();
@@ -1478,5 +1489,5 @@ export function createApp(deps: AppDeps): (req: IncomingMessage, res: ServerResp
       logError(`unhandled error request=${requestId}: ${e instanceof Error ? e.message.slice(0, 300) : 'unknown'}`);
       fail(res, new HttpError(500, 'internal_error', 'Something went wrong'), language);
     });
-  };
+  }, { dailyLoad: () => dailyLoad });
 }
