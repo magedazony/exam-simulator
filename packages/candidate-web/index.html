@@ -311,6 +311,10 @@ document.addEventListener("click", async (e) => {
     S.qlang = qLang() === "ar" ? "en" : "ar";
     try { localStorage.setItem("qlang", S.qlang); } catch {}
     document.querySelectorAll(".qwrap").forEach((el) => { el.dataset.ql = S.qlang; });
+    // Dropdown entries and screen-reader labels cannot hold both languages, so swap them too.
+    const k = S.qlang === "ar" ? "Ar" : "En";
+    document.querySelectorAll(".qwrap [data-aria-en]").forEach((el) => { el.setAttribute("aria-label", el.dataset["aria" + k]); });
+    document.querySelectorAll(".qwrap [data-text-en]").forEach((el) => { el.textContent = el.dataset["text" + k]; });
     return;
   }
   if (act === "theme") { const r = document.documentElement; r.dataset.theme = getComputedStyle(r).colorScheme.includes("dark") ? "light" : "dark"; render(); }
@@ -324,6 +328,8 @@ const qLang = () => S.qlang || S.lang;
 const bi = (en, ar, cls = "") => ar
   ? `<span class="ql-en${cls}" dir="ltr">${esc(en)}</span><span class="ql-ar${cls}" dir="rtl">${esc(ar)}</span>`
   : `<span class="${cls.trim()}" dir="auto">${esc(en)}</span>`;
+/** For text that cannot hold both languages (aria-label, <option>): both versions as data attributes for the toggle. */
+const swap = (attr, en, ar) => ar ? ` data-${attr}-en="${esc(en)}" data-${attr}-ar="${esc(ar)}"` : "";
 function qlangToggle(hasAr) {
   if (!hasAr) return `<div class="row ql-bar"><span class="muted" style="font-size:13px">${S.lang === "ar" ? "السؤال ده لسه مالوش ترجمة عربي" : "No Arabic translation for this question yet"}</span></div>`;
   return `<div class="row ql-bar"><button type="button" class="small" data-act="qlang"><span class="ql-en">عرض بالعربي</span><span class="ql-ar">Show in English</span></button></div>`;
@@ -340,10 +346,11 @@ function questionHtml(q, selected, reveal, feedback) {
     const items = order.map((id, i) => {
       const o = byId[id]; if (!o) return "";
       const label = qLang() === "ar" && hasAr && o.textAr ? o.textAr : o.text;
+      const arrow = (dir, word) => `<button type="button" class="small" data-move="${dir}" aria-label="${word}: ${esc(label)}"${hasAr && o.textAr ? swap("aria", `${word}: ${o.text}`, `${word}: ${o.textAr}`) : ""}>${dir === "-1" ? "▲" : "▼"}</button>`;
       const mine = selected.indexOf(id);
       const cls = reveal ? (mine === i ? " is-right" : " is-wrong") : "";
       const yours = reveal && mine >= 0 && mine !== i ? ` <span class="muted">(${t("yourAnswer")}: ${mine + 1})</span>` : "";
-      return `<li class="order-item${cls}" data-oid="${esc(id)}"><strong>${i + 1}.</strong><span class="grow">${bi(o.text, hasAr ? o.textAr : "")}${yours}${why(id)}</span>${reveal ? "" : `<button type="button" class="small" data-move="-1" aria-label="${t("up")}: ${esc(label)}">▲</button><button type="button" class="small" data-move="1" aria-label="${t("down")}: ${esc(label)}">▼</button>`}</li>`;
+      return `<li class="order-item${cls}" data-oid="${esc(id)}"><strong>${i + 1}.</strong><span class="grow">${bi(o.text, hasAr ? o.textAr : "")}${yours}${why(id)}</span>${reveal ? "" : arrow("-1", t("up")) + arrow("1", t("down"))}</li>`;
     }).join("");
     return head + `<p class="muted">${reveal ? t("rightAnswer") : t("doOrder")}</p><ol class="opts order" style="list-style:none;padding:0">${items}</ol>${reveal ? "" : '<p class="sr-only" id="order-live" aria-live="polite"></p>'}</div>`;
   }
@@ -356,8 +363,8 @@ function questionHtml(q, selected, reveal, feedback) {
       const ok = reveal && right[o.id] === mine;
       const cls = reveal ? (ok ? " is-right" : " is-wrong") : "";
       const control = reveal
-        ? `<span class="grow">${right[o.id] && tgt[right[o.id]] ? bi(tgt[right[o.id]].text, hasAr ? tgt[right[o.id]].textAr : "") : ""}${!ok && mine && tgt[mine] ? ` <span class="muted">(${t("yourAnswer")}: ${esc(S.lang === "ar" && tgt[mine].textAr ? tgt[mine].textAr : tgt[mine].text)})</span>` : ""}</span>`
-        : `<select data-left="${esc(o.id)}" aria-label="${esc(qLang() === "ar" && hasAr && o.textAr ? o.textAr : o.text)}"><option value="">${t("pick")}</option>${(q.targets || []).map((x) => `<option value="${esc(x.id)}"${mine === x.id ? " selected" : ""}>${esc(qLang() === "ar" && x.textAr ? x.textAr : x.text)}</option>`).join("")}</select>`;
+        ? `<span class="grow">${right[o.id] && tgt[right[o.id]] ? bi(tgt[right[o.id]].text, hasAr ? tgt[right[o.id]].textAr : "") : ""}${!ok && mine && tgt[mine] ? ` <span class="muted">(${t("yourAnswer")}: ${bi(tgt[mine].text, hasAr ? tgt[mine].textAr : "")})</span>` : ""}</span>`
+        : `<select data-left="${esc(o.id)}" aria-label="${esc(qLang() === "ar" && hasAr && o.textAr ? o.textAr : o.text)}"${hasAr ? swap("aria", o.text, o.textAr) : ""}><option value="">${t("pick")}</option>${(q.targets || []).map((x) => `<option value="${esc(x.id)}"${mine === x.id ? " selected" : ""}${hasAr ? swap("text", x.text, x.textAr) : ""}>${esc(qLang() === "ar" && hasAr && x.textAr ? x.textAr : x.text)}</option>`).join("")}</select>`;
       return `<div class="match-row${cls}"><span class="grow">${bi(o.text, hasAr ? o.textAr : "")}${why(o.id)}</span>${control}</div>`;
     }).join("");
     return head + `<p class="muted">${t("doMatch")}</p><div class="opts">${rows}</div></div>`;
