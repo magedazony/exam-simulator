@@ -210,6 +210,36 @@ describe('candidate app in a browser', { skip: configured ? false : 'PGDATABASE 
     assert.match(mr.html, /is-right[\s\S]*is-wrong/);
     await cleanup();
 
+    // The "Show in Arabic" toggle swaps text without re-rendering. Dropdown entries and
+    // screen-reader labels cannot hold both languages, so they used to stay in the
+    // language the question was first drawn in.
+    const matchAr = { ...base, stemAr: 'سؤال تجريبي للأنواع الجديدة.', type: 'matching', selectCount: 2,
+      options: [{ id: 'L1', text: 'Review', textAr: 'المراجعة' }, { id: 'L2', text: 'Retro', textAr: 'الاستعادة' }],
+      targets: [{ id: 'x2', text: 'Improve the process', textAr: 'تحسين العملية' }, { id: 'x1', text: 'Inspect the increment', textAr: 'فحص الزيادة' }] };
+    await page.evaluate('S.qlang = "en"');
+    await run(matchAr, []);
+    const firstTarget = () => page.$eval('#qtest select[data-left="L1"] option[value="x2"]', (el: Element) => el.textContent);
+    const selectLabel = () => page.$eval('#qtest select[data-left="L1"]', (el: Element) => el.getAttribute('aria-label'));
+    assert.equal(await firstTarget(), 'Improve the process');
+    await page.click('#qtest [data-act=qlang]');
+    assert.equal(await firstTarget(), 'تحسين العملية');
+    assert.equal(await selectLabel(), 'المراجعة');
+    await page.click('#qtest [data-act=qlang]');
+    assert.equal(await firstTarget(), 'Improve the process');
+    assert.equal(await selectLabel(), 'Review');
+    await cleanup();
+    // In review, "your answer" is shown in both languages like the rest, not only in the interface language.
+    const mra = await run(matchAr, ['L1:x2', 'L2:x1'], true, { correct: false, correctAnswer: ['L1:x1', 'L2:x2'], explanation: { options: [] } });
+    assert.match(mra.html, /Improve the process<\/span><span class="ql-ar" dir="rtl">تحسين العملية<\/span>\)/);
+    await cleanup();
+    const ordAr = { ...base, stemAr: 'سؤال تجريبي.', type: 'ordering', selectCount: 2, options: [{ id: 'a', text: 'First', textAr: 'الأول' }, { id: 'b', text: 'Second', textAr: 'الثاني' }] };
+    await run(ordAr, []);
+    await page.click('#qtest [data-act=qlang]');
+    assert.equal(await page.$eval('#qtest li[data-oid="a"] [data-move="-1"]', (el: Element) => el.getAttribute('aria-label')), 'Move up: الأول');
+    await page.click('#qtest [data-act=qlang]');
+    assert.equal(await page.$eval('#qtest li[data-oid="a"] [data-move="-1"]', (el: Element) => el.getAttribute('aria-label')), 'Move up: First');
+    await cleanup();
+
     const num = { ...base, type: 'numeric', selectCount: 1, options: [] };
     await run(num, []);
     assert.ok(await page.$('#qtest #numans'));
