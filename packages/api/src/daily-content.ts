@@ -1,0 +1,56 @@
+// Loads the daily question batches (content/daily/YYYY-MM-DD.xlsx) at start-up:
+// each file not loaded before is read the way the admin Import screen reads it,
+// imported through the same /admin/imports route (validation, duplicate checks,
+// near-duplicate warnings) and published, in the name of the first active
+// administrator. The owner asked for daily questions to go live without manual
+// imports; the questions stay marked AI-assisted, and staff can still edit or
+// withdraw any of them in the admin panel.
+
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import type { ApiStore } from './api-store.ts';
+import type { AdminRoute } from './admin.ts';
+import { readXlsxSheets } from './xlsx.ts';
+
+type Json = Record<string, unknown>;
+
+/** The admin page's own sheet reader, so the server reads a file exactly like the Import screen. */
+export function gridReader(adminPage: string): (grid: unknown[][]) => Json[] {
+  const start = adminPage.indexOf('function gridToDrafts');
+  const end = adminPage.indexOf('/** Case studies from a sheet');
+  if (start < 0 || end < start) throw new Error('gridToDrafts not found in the admin page');
+  return new Function(adminPage.slice(start, end) + '; return gridToDrafts;')() as (grid: unknown[][]) => Json[];
+}
+
+export async function loadDailyBatches(opts: {
+  store: ApiStore;
+  dir: string;
+  adminPage: string;
+  importRoute: AdminRoute;
+  log: (entry: Json) => void;
+}): Promise<Array<{ file: string; summary: unknown }>> {
+  const { store, dir } = opts;
+  if (!existsSync(dir)) return [];
+  const files = readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}\.xlsx$/.test(f)).sort();
+  if (files.length === 0) return [];
+  const done = new Set((await store.dailyBatchesLoaded()));
+  const todo = files.filter((f) => !done.has(f));
+  if (todo.length === 0) return [];
+  const actor = await store.dailyBatchActor();
+  if (!actor) { opts.log({ message: 'daily batches waiting: no active administrator yet', files: todo }); return []; }
+  const read = gridReader(opts.adminPage);
+  const out: Array<{ file: string; summary: unknown }> = [];
+  for (const file of todo) {
+    const rows = read(readXlsxSheets(readFileSync(dir + file))[0]!.rows);
+    const reply = await opts.importRoute.handler({
+      params: {}, query: new URLSearchParams(), ip: '127.0.0.1', language: 'en',
+      roles: ['administrator'],
+      claims: { sub: actor, sid: 'daily-batch', roles: ['administrator'], exp: 0, mfa: true },
+      body: { rows, commit: true, publishNow: true, reviewedConfirmed: true, originalityDeclared: true },
+    });
+    const summary = (reply.body as Json | undefined)?.summary ?? null;
+    await store.markDailyBatchLoaded(file, summary);
+    opts.log({ message: 'daily batch loaded', file, summary });
+    out.push({ file, summary });
+  }
+  return out;
+}

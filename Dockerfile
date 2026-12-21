@@ -25,6 +25,7 @@ COPY --chown=root:root scripts/migrate.ts scripts/create-admin.ts scripts/start.
 COPY --chown=root:root db/seed db/seed
 COPY --chown=root:root scripts/lib/demo-bank.ts scripts/lib/demo-bank.ts
 COPY --chown=root:root content/starter-drafts.xlsx content/starter-drafts-2.xlsx content/
+COPY --chown=root:root content/daily content/daily
 COPY --chown=root:root package.json ./
 
 # The application files are read-only to the user that runs them.
