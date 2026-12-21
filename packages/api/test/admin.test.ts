@@ -887,6 +887,13 @@ describe('staff tools', { skip: configured ? false : 'PGDATABASE is not set; see
     const id = made.body.id as string;
     const login = async (password: string) => (await call('POST', '/auth/login', undefined, { email: 'managed@example.test', password })).status;
     assert.equal(await login(made.body.temporaryPassword), 200);
+    // Newest sign-up first by default, with sign-up and last sign-in times; other orders on request.
+    const newest = await call('GET', '/admin/users', tk('admin'));
+    assert.equal(newest.body.items[0].email, 'managed@example.test');
+    assert.ok(newest.body.items[0].createdAt && newest.body.items[0].lastSignInAt);
+    const byEmail = (await call('GET', '/admin/users?sort=email', tk('admin'))).body.items.map((u: Json) => u.email);
+    assert.deepEqual(byEmail, [...byEmail].sort());
+    assert.equal((await call('GET', '/admin/users?sort=random', tk('admin'))).status, 422);
 
     // Only administrators, never on yourself.
     assert.equal((await call('POST', `/admin/users/${id}/password`, tk('author'))).status, 403);
