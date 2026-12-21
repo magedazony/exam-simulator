@@ -99,6 +99,8 @@ server.listen(settings.port, settings.host, () => {
     publicUrl,
     mail: settings.mailMode,
   });
+  // Daily question batches are loaded after the port is open (see daily-content.ts).
+  void app.startDailyLoad();
 });
 
 // On a stop signal, finish requests in flight, then close database connections.

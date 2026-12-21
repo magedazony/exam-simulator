@@ -870,7 +870,7 @@ describe('staff tools', { skip: configured ? false : 'PGDATABASE is not set; see
     copyFileSync(new URL('../../../content/daily/2026-12-17.xlsx', import.meta.url), dir + '2026-12-17.xlsx');
     const adminPage = readFileSync(new URL('../../admin-web/index.html', import.meta.url), 'utf8');
     const boot = () => createApp({ store, service: new MockExamService(store), now: () => clock.t, mailer: () => {}, config: { ...DEFAULT_APP_CONFIG, tokenSecret: SECRET }, adminPage, dailyContentDir: dir });
-    const first = (await boot().dailyLoad()) as Json[];
+    const first = (await boot().startDailyLoad()) as Json[];
     assert.equal(first.length, 1);
     const sum = first[0]!.summary as Json;
     assert.equal(sum.valid, 15);
@@ -878,7 +878,7 @@ describe('staff tools', { skip: configured ? false : 'PGDATABASE is not set; see
     assert.equal(sum.published, 15, JSON.stringify(sum));
     assert.equal(store.query(`SELECT count(*) FROM daily_batch_loads WHERE file = '2026-12-17.xlsx';`), '1');
     // Loaded once: a restart does nothing.
-    assert.deepEqual(await boot().dailyLoad(), []);
+    assert.deepEqual(await boot().startDailyLoad(), []);
   });
 
   it('lets administrators reset passwords, disable, end access and delete accounts, but not their own', async () => {

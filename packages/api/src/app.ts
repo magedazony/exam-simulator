@@ -201,7 +201,7 @@ interface Route {
   handler: Handler;
 }
 
-export function createApp(deps: AppDeps): ((req: IncomingMessage, res: ServerResponse) => void) & { dailyLoad: () => Promise<unknown> } {
+export function createApp(deps: AppDeps): ((req: IncomingMessage, res: ServerResponse) => void) & { startDailyLoad: () => Promise<unknown> } {
   const { store, service, config } = deps;
   const iso = (ms = deps.now()): string => new Date(ms).toISOString();
   const safeJson = <T>(s: string | null | undefined, fallback: T): T => { try { return s ? JSON.parse(s) as T : fallback; } catch { return fallback; } };
@@ -1136,14 +1136,17 @@ export function createApp(deps: AppDeps): ((req: IncomingMessage, res: ServerRes
     return { status: 202 };
   });
 
-  let dailyLoad: Promise<unknown> = Promise.resolve([]);
+  let dailyLoad: Promise<unknown> | null = null;
+  let startDaily: () => Promise<unknown> = () => Promise.resolve([]);
   const adminList = adminRoutes({ store, blueprintCode: config.blueprintCode, exhibitUrl, now: () => iso() });
   for (const r of adminList) add(r.method, r.path, r.handler, r.options);
   // Daily question batches go live by themselves (owner's request); see daily-content.ts.
   if (deps.dailyContentDir && deps.adminPage) {
     const importRoute = adminList.find((r) => r.method === 'POST' && r.path === '/admin/imports')!;
-    dailyLoad = loadDailyBatches({ store, dir: deps.dailyContentDir, adminPage: deps.adminPage, importRoute, log: (e) => deps.log?.(e as unknown as AccessLogEntry) })
-      .catch((e: unknown) => { deps.logError?.(`daily batches not loaded: ${e instanceof Error ? e.message : String(e)}`); return []; });
+    const dir = deps.dailyContentDir, page = deps.adminPage;
+    // Started by the server once it is listening, so a slow load never delays start-up.
+    startDaily = () => (dailyLoad ??= loadDailyBatches({ store, dir, adminPage: page, importRoute, log: (e) => deps.log?.(e as unknown as AccessLogEntry) })
+      .catch((e: unknown) => { deps.logError?.(`daily batches not loaded: ${e instanceof Error ? e.message : String(e)}`); return []; }));
   }
   for (const r of courseRoutes({ store, now: () => iso(), access, bunny: config.bunny, publicUrl: config.publicUrl ?? '' })) add(r.method, r.path, r.handler, r.options);
 
@@ -1489,5 +1492,5 @@ export function createApp(deps: AppDeps): ((req: IncomingMessage, res: ServerRes
       logError(`unhandled error request=${requestId}: ${e instanceof Error ? e.message.slice(0, 300) : 'unknown'}`);
       fail(res, new HttpError(500, 'internal_error', 'Something went wrong'), language);
     });
-  }, { dailyLoad: () => dailyLoad });
+  }, { startDailyLoad: () => startDaily() });
 }

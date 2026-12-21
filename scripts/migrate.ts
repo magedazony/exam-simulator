@@ -39,7 +39,12 @@ try {
     const appliedRows = await tx.run(`SELECT name || ' ' || sha256 FROM schema_migrations ORDER BY name;`);
     const applied = new Map(appliedRows ? appliedRows.split('\n').map((l) => l.split(' ') as [string, string]) : []);
 
-    for (const name of applied.keys()) if (!files.includes(name)) throw new Error(`${name} is recorded as applied but its file is missing`);
+    // A database ahead of this code (newer migrations recorded, their files absent) is what an older
+    // image sees after a rollback or while a new deploy is starting: run on, and apply nothing older.
+    const missing = [...applied.keys()].filter((name) => !files.includes(name));
+    const newestFile = files[files.length - 1] ?? '';
+    if (missing.some((name) => name < newestFile)) throw new Error(`${missing.find((name) => name < newestFile)} is recorded as applied but its file is missing`);
+    if (missing.length) say(`database is ahead of this code (${missing.join(', ')} applied by a newer version): starting without changes`);
     const pending: string[] = [];
     for (const f of files) {
       const text = readFileSync(new URL(f, DIR), 'utf8');
