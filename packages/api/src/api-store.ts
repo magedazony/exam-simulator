@@ -605,8 +605,8 @@ export class ApiStore extends PsqlStore {
     return await this.one(`SELECT exhibit_image(${lit.uuid(exhibitId)});`);
   }
 
-  async findUsers(query: string): Promise<Array<Record<string, unknown>>> {
-    return await this.one(`SELECT admin_find_users(${lit.text(query)});`) ?? [];
+  async findUsers(query: string, sort = 'newest'): Promise<Array<Record<string, unknown>>> {
+    return await this.one(`SELECT admin_find_users(${lit.text(query)}, ${lit.text(sort)});`) ?? [];
   }
 
   async setRoles(userId: string, actorId: string, roles: string[]): Promise<void> {

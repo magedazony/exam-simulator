@@ -774,10 +774,11 @@ export function adminRoutes({ store, blueprintCode, exhibitUrl, now }: AdminDeps
   // Store purchases granted while the store acknowledge/consume call failed (audit: reconciliation).
   add('GET', '/admin/billing/pending-completions', ROLES.admins, async () => ({ status: 200, body: { items: await store.pendingStoreCompletions() } }));
 
-  add('GET', '/admin/users', ROLES.admins, async (c) => ({
-    status: 200,
-    body: { items: await store.findUsers((c.query.get('q') ?? '').slice(0, 100)) },
-  }));
+  add('GET', '/admin/users', ROLES.admins, async (c) => {
+    const sort = c.query.get('sort') ?? 'newest';
+    if (!['newest', 'oldest', 'last_sign_in', 'email'].includes(sort)) throw invalid('sort', 'must be newest, oldest, last_sign_in or email');
+    return { status: 200, body: { items: await store.findUsers((c.query.get('q') ?? '').slice(0, 100), sort) } };
+  });
 
   // A ready-to-use account for someone to try the app: the email is already
   // confirmed and a temporary password is returned once. Optionally with a

@@ -247,7 +247,7 @@ describe('admin panel in a browser', { skip: configured ? false : 'PGDATABASE is
   });
 
   it('admin: creates a test account with a ready message to send', async () => {
-    await Promise.all([page.waitForResponse((r) => r.url().endsWith('/admin/users?q=')), page.click('a[href="#users"]')]);
+    await Promise.all([page.waitForResponse((r) => r.url().includes('/admin/users?q=')), page.click('a[href="#users"]')]);
     await page.waitForTimeout(200);
     await page.fill('#nu-email', 'trial.person@example.test');
     await page.fill('#nu-days', '5');
