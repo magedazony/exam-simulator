@@ -19,9 +19,10 @@ export interface ServerSettings {
   android: { packageName: string; certSha256: string[] } | null;
   /** Path of the Google service-account key that verifies Google Play purchases; null keeps them off. */
   googleServiceAccountFile: string | null;
-  /** 'smtp' sends email; 'log' prints links to the console (development only). */
-  mailMode: 'smtp' | 'log';
+  /** 'smtp' sends email; 'webhook' posts it over HTTPS to a relay (e.g. a Google Apps Script on the owner's Gmail); 'log' prints links (development only). */
+  mailMode: 'smtp' | 'webhook' | 'log';
   smtp: SmtpConfig | null;
+  webhook: { url: string; secret: string } | null;
   poolMax: number;
   app: AppConfig;
 }
@@ -64,8 +65,16 @@ export function loadSettings(env: Record<string, string | undefined>): ServerSet
   }
 
   const mailMode = (env.MAIL_MODE ?? (production ? 'smtp' : 'log')) as ServerSettings['mailMode'];
-  if (!['smtp', 'log'].includes(mailMode)) problems.push('MAIL_MODE must be smtp or log');
-  if (production && mailMode === 'log') problems.push('MAIL_MODE=log prints account links to the console; use smtp in production');
+  if (!['smtp', 'webhook', 'log'].includes(mailMode)) problems.push('MAIL_MODE must be smtp, webhook or log');
+  if (production && mailMode === 'log') problems.push('MAIL_MODE=log prints account links to the console; use smtp or webhook in production');
+  let webhook: ServerSettings['webhook'] = null;
+  if (mailMode === 'webhook') {
+    const url = env.MAIL_WEBHOOK_URL ?? '';
+    const secret = env.MAIL_WEBHOOK_SECRET ?? '';
+    if (!/^https:\/\/\S+$/.test(url)) problems.push('MAIL_WEBHOOK_URL must be an https:// address when MAIL_MODE=webhook');
+    if (secret.length < 16) problems.push('MAIL_WEBHOOK_SECRET must be at least 16 characters when MAIL_MODE=webhook');
+    webhook = { url, secret };
+  }
   let smtp: SmtpConfig | null = null;
   if (mailMode === 'smtp') {
     const from = env.MAIL_FROM ?? '';
@@ -163,6 +172,7 @@ export function loadSettings(env: Record<string, string | undefined>): ServerSet
     port: int('PORT', 8080, 1, 65535),
     publicUrl,
     mailMode,
+    webhook,
     smtp,
     poolMax: int('PGPOOL_MAX', 10, 1, 200),
     app,

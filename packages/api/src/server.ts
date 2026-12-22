@@ -16,7 +16,7 @@ import { ApiStore } from './api-store.ts';
 import { createApp } from './app.ts';
 import type { Mail } from './app.ts';
 import { ConfigError, loadSettings } from './config.ts';
-import { smtpMailer } from './mailer.ts';
+import { smtpMailer, webhookMailer } from './mailer.ts';
 import { buildWebFiles } from './web.ts';
 import { verifierFor } from './billing.ts';
 import { GooglePlayVerifier, serviceAccountFromJson } from './billing-google.ts';
@@ -41,7 +41,9 @@ const store = new ApiStore(db);
 const mailer =
   settings.mailMode === 'smtp'
     ? smtpMailer(settings.smtp!, publicUrl, config.mfaIssuer)
-    : (mail: Mail) => {
+    : settings.mailMode === 'webhook'
+      ? webhookMailer(settings.webhook!, publicUrl, config.mfaIssuer)
+      : (mail: Mail) => {
         // Development only: loadSettings refuses this mode in production.
         console.log(`[dev mail] to=${mail.to}: ${publicUrl}/app#${mail.purpose === 'verify' ? 'verify' : 'reset'}?token=${mail.token}`);
       };
