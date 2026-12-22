@@ -1,7 +1,9 @@
 // Tests of SMTP sending against a fake server. No database needed.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
-import { accountEmail, buildMessage, sendSmtp } from '../src/mailer.ts';
+import { accountEmail, buildMessage, sendSmtp, sendWebhook } from '../src/mailer.ts';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import type { SmtpConfig } from '../src/mailer.ts';
 import { startFakeSmtp } from './fake-smtp.ts';
 import type { FakeSmtp } from './fake-smtp.ts';
@@ -52,5 +54,33 @@ describe('email over SMTP', () => {
     assert.throws(() => buildMessage('x <a@example.test>', { to: 'a@example.test\r\nBcc: z@evil.test', subject: 's', text: 't' }), /invalid email address/);
     assert.throws(() => buildMessage('x <a@example.test>', { to: 'not an address', subject: 's', text: 't' }), /invalid email address/);
     assert.doesNotMatch(buildMessage('x <a@example.test>', { to: 'a@example.test', subject: 'a\r\nBcc: z@evil.test', text: 't' }), /\r\nBcc:/);
+  });
+});
+
+describe('email over an HTTPS relay (MAIL_MODE=webhook)', () => {
+  it('posts the message with the secret, follows the relay redirect, and reports a refusal', async () => {
+    const got: Array<Record<string, string>> = [];
+    const srv = createServer((req, res) => {
+      if (req.url === '/exec') {
+        let body = '';
+        req.on('data', (d) => (body += d));
+        req.on('end', () => {
+          const data = JSON.parse(body) as Record<string, string>;
+          got.push(data);
+          // Like Apps Script: the answer is fetched from another address.
+          res.writeHead(302, { location: data.secret === 'relay-secret-1234567' ? '/ok' : '/no' }).end();
+        });
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(req.url === '/ok' ? { ok: true } : { ok: false, error: 'forbidden' }));
+    });
+    await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+    const url = `http://127.0.0.1:${(srv.address() as AddressInfo).port}/exec`;
+    const mail = accountEmail({ to: 'nour@example.test', purpose: 'verify', token: 'tok123', language: 'ar' }, 'https://exam.example.test');
+    await sendWebhook({ url, secret: 'relay-secret-1234567' }, mail);
+    assert.equal(got[0]!.to, 'nour@example.test');
+    assert.match(got[0]!.text, /verify\?token=tok123/);
+    await assert.rejects(sendWebhook({ url, secret: 'wrong-secret-1234567' }, mail), /refused/);
+    await new Promise<void>((r) => srv.close(() => r()));
   });
 });

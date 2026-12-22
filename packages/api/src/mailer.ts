@@ -226,3 +226,24 @@ export function accountEmail(mail: Mail, publicUrl: string, product = 'Qarar Sim
 }
 
 export const smtpMailer = (cfg: SmtpConfig, publicUrl: string, product?: string) => (mail: Mail) => sendSmtp(cfg, accountEmail(mail, publicUrl, product));
+
+/**
+ * Sends through an HTTPS relay, for hosts that block outgoing SMTP. The relay gets
+ * { secret, to, subject, text } as JSON and answers with JSON { ok: true }.
+ * docs/email-relay.gs is a ready Google Apps Script relay that sends from the owner's Gmail.
+ */
+export async function sendWebhook(cfg: { url: string; secret: string }, msg: OutgoingMessage, timeoutMs = 20_000): Promise<void> {
+  const res = await fetch(cfg.url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ secret: cfg.secret, to: msg.to, subject: msg.subject, text: msg.text }),
+    redirect: 'follow',
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  const body = await res.text();
+  let ok = false;
+  try { ok = res.ok && (JSON.parse(body) as { ok?: boolean }).ok === true; } catch { ok = false; }
+  if (!ok) throw new Error(`mail relay refused the message (HTTP ${res.status}): ${body.slice(0, 200)}`);
+}
+
+export const webhookMailer = (cfg: { url: string; secret: string }, publicUrl: string, product?: string) => (mail: Mail) => sendWebhook(cfg, accountEmail(mail, publicUrl, product));
