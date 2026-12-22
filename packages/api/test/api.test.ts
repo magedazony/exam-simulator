@@ -269,6 +269,27 @@ describe('HTTP API', { skip: configured ? false : 'PGDATABASE is not set; see sc
     newMinute();
   });
 
+  it('lets an unconfirmed account sign in during the grace period, then asks for confirmation', async () => {
+    newMinute();
+    let t = Date.now();
+    const graced = createServer(createApp({ store, service: new MockExamService(store), now: () => t, mailer: () => {}, config: { ...DEFAULT_APP_CONFIG, tokenSecret: SECRET, emailGraceHours: 24 } }));
+    await new Promise<void>((r) => graced.listen(0, '127.0.0.1', r));
+    const url = `http://127.0.0.1:${(graced.address() as AddressInfo).port}/api/v1`;
+    const post = async (path: string, body: unknown) => {
+      const r = await fetch(`${url}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      return { status: r.status, body: await r.json().catch(() => ({})) as Record<string, unknown> };
+    };
+    const who = { email: 'grace@example.test', password: 'grace period pass 2026' };
+    assert.equal((await post('/auth/register', { ...who, acceptTerms: true })).status, 201);
+    assert.equal((await post('/auth/login', who)).status, 200);
+    t += 25 * 3_600_000;
+    const late = await post('/auth/login', who);
+    assert.equal(late.status, 401);
+    assert.equal(late.body.code, 'email_not_verified');
+    await new Promise<void>((r) => graced.close(() => r()));
+    newMinute();
+  });
+
   it('updates the profile with validation', async () => {
     const bad = await call('PATCH', '/me', { token: alice.accessToken, body: { examTargetDate: '31/12/2026' } });
     assert.equal(bad.status, 422);

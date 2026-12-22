@@ -59,6 +59,8 @@ export interface AppConfig {
   blueprintCode: string;
   /** Requests per minute per client on the unauthenticated auth endpoints. */
   authRateLimit: number;
+  /** Hours after sign-up during which an unconfirmed email can still sign in (0: confirm first). */
+  emailGraceHours: number;
   maxBodyBytes: number;
   /** Shown in authenticator apps. */
   mfaIssuer: string;
@@ -87,6 +89,7 @@ export const DEFAULT_APP_CONFIG: Omit<AppConfig, 'tokenSecret'> = {
   refreshTtlDays: 30,
   blueprintCode: 'PMP-ECO',
   authRateLimit: 10,
+  emailGraceHours: 0,
   /** Large enough for an import of 500 questions, or one 1 MiB image as base64. */
   maxBodyBytes: 2 * 1024 * 1024,
   mfaIssuer: 'Qarar Simulator',
@@ -402,7 +405,15 @@ export function createApp(deps: AppDeps): ((req: IncomingMessage, res: ServerRes
     if (!user || user.status !== 'active' || !verifyPassword(password, user.passwordHash)) {
       throw new HttpError(401, 'invalid_credentials', 'Email or password is incorrect');
     }
-    if (!user.emailVerifiedAt) throw new HttpError(401, 'email_not_verified', 'Verify your email address before signing in');
+    if (!user.emailVerifiedAt) {
+      // Optional grace period: a new account can study for a while before an admin (or the email link) confirms it.
+      const age = deps.now() - Date.parse(user.createdAt);
+      if (!(config.emailGraceHours > 0 && age < config.emailGraceHours * 3_600_000)) {
+        throw new HttpError(401, 'email_not_verified', config.emailGraceHours > 0
+          ? 'Your account is waiting for confirmation. Contact us to confirm your email'
+          : 'Verify your email address before signing in');
+      }
+    }
     let mfa = false;
     if (user.totpEnabled) {
       if (c.body.otp === undefined || (typeof c.body.otp === 'string' && c.body.otp.trim() === '')) throw new HttpError(401, 'mfa_required', 'Enter the code from your authenticator app');
