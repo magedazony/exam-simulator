@@ -36,6 +36,7 @@ export interface UserRecord {
   passwordHash: string;
   totpEnabled: boolean;
   emailVerifiedAt: string | null;
+  createdAt: string;
   status: string;
   roles: string[];
 }
@@ -132,7 +133,7 @@ export class ApiStore extends PsqlStore {
 
   async userByEmail(email: string): Promise<UserRecord | null> {
     return await this.one<UserRecord>(
-      `SELECT jsonb_build_object('id', u.id, 'passwordHash', u.password_hash, 'emailVerifiedAt', u.email_verified_at,
+      `SELECT jsonb_build_object('id', u.id, 'passwordHash', u.password_hash, 'emailVerifiedAt', u.email_verified_at, 'createdAt', u.created_at,
          'totpEnabled', u.totp_enabled_at IS NOT NULL,
          'status', u.status, 'roles', coalesce((SELECT jsonb_agg(r.code) FROM user_roles ur JOIN roles r ON r.id = ur.role_id
                                                 WHERE ur.user_id = u.id), '[]'::jsonb))

@@ -93,6 +93,8 @@ export function loadSettings(env: Record<string, string | undefined>): ServerSet
     accessTtlSeconds: int('ACCESS_TTL_SECONDS', DEFAULT_APP_CONFIG.accessTtlSeconds, 60, 3600),
     refreshTtlDays: int('REFRESH_TTL_DAYS', DEFAULT_APP_CONFIG.refreshTtlDays, 1, 90),
     authRateLimit: int('AUTH_RATE_LIMIT', DEFAULT_APP_CONFIG.authRateLimit, 1, 1000),
+    // Unconfirmed accounts may sign in for this many hours after sign-up (owner's choice: one day).
+    emailGraceHours: int('EMAIL_GRACE_HOURS', 24, 0, 24 * 30),
     freeDailyPractice: int('FREE_DAILY_PRACTICE', DEFAULT_APP_CONFIG.freeDailyPractice, 0, 1000),
     mfaIssuer: env.MFA_ISSUER ?? DEFAULT_APP_CONFIG.mfaIssuer,
     trustProxyHops: int('TRUST_PROXY_HOPS', 0, 0, 5),

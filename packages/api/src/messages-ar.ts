@@ -112,6 +112,7 @@ export const AR_MESSAGES: Record<string, string> = {
   'One of the exhibits does not exist': 'أحد المرفقات غير موجود',
   'Too many exhibits': 'مرفقات أكثر من المسموح',
   'You cannot remove your own administrator role': 'لا يمكنك إزالة دور المدير عن نفسك',
+  'Your account is waiting for confirmation. Contact us to confirm your email': 'حسابك في انتظار التأكيد. تواصل معانا عشان نأكد إيميلك',
   'You cannot do this to your own account': 'لا يمكنك تنفيذ هذا على حسابك أنت',
   'Keep at least one active administrator': 'لازم يفضل مدير نشط واحد على الأقل',
   'Unknown account status': 'حالة حساب غير معروفة',
