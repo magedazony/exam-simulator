@@ -240,6 +240,25 @@ describe('candidate app in a browser', { skip: configured ? false : 'PGDATABASE 
     assert.equal(await page.$eval('#qtest li[data-oid="a"] [data-move="-1"]', (el: Element) => el.getAttribute('aria-label')), 'Move up: First');
     await cleanup();
 
+    // The explanation's mindset and key concept switch with the toggle too; they used to stay in English.
+    await page.evaluate('S.qlang = "en"');
+    const single = { ...base, stemAr: 'سؤال تجريبي.', type: 'single', selectCount: 1, options: [{ id: 'a', text: 'Yes', textAr: 'نعم' }, { id: 'b', text: 'No', textAr: 'لا' }] };
+    const fbAr = { correct: true, correctAnswer: ['a'], explanation: { whyCorrect: 'Because.', mindset: 'Think first.', keyConcept: 'Value', options: [] },
+      explanationAr: { whyCorrect: 'لأن.', mindset: 'فكّر أولًا.', keyConcept: 'القيمة' } };
+    await page.evaluate(([q, fb]: any) => { const box = document.createElement('div'); box.id = 'qtest'; document.body.appendChild(box); box.innerHTML = (window as any).feedbackHtml(q, ['a'], fb); }, [single, fbAr]);
+    const why = () => page.$eval('#qtest .card.qwrap', (el: HTMLElement) => el.innerText);
+    assert.match(await why(), /Think first\.[\s\S]*Value/);
+    await page.click('#qtest [data-act=qlang]');
+    assert.match(await why(), /فكّر أولًا\.[\s\S]*القيمة/);
+    assert.doesNotMatch(await why(), /Think first|Value/);
+    await page.click('#qtest [data-act=qlang]');
+    assert.doesNotMatch(await why(), /فكّر/);
+    await cleanup();
+    // Without an Arabic explanation, the English one still shows.
+    await page.evaluate(([q, fb]: any) => { const box = document.createElement('div'); box.id = 'qtest'; document.body.appendChild(box); box.innerHTML = (window as any).feedbackHtml(q, ['a'], fb); }, [single, { ...fbAr, explanationAr: undefined }]);
+    assert.match(await why(), /Think first\.[\s\S]*Value/);
+    await cleanup();
+
     const num = { ...base, type: 'numeric', selectCount: 1, options: [] };
     await run(num, []);
     assert.ok(await page.$('#qtest #numans'));

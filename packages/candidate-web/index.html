@@ -411,9 +411,12 @@ function exhibitHtml(e) {
 function feedbackHtml(q, selected, fb) {
   const ex = fb.explanation;
   const exAr = fb.explanationAr && fb.explanationAr.whyCorrect ? fb.explanationAr : null;
+  // Mindset and key concept follow the question's language toggle like the rest of the explanation
+  // (they used to stay in English while the question and "Why" were shown in Arabic).
+  const both = (k, label) => (ex[k] || (exAr && exAr[k])) ? `<p><strong>${t(label)}:</strong> <span class="content">${bi(ex[k] || exAr[k], ex[k] && exAr ? exAr[k] || "" : "")}</span></p>` : "";
   const qid = q.id || q.questionId || "";
   return `<p class="verdict ${fb.correct ? "ok" : "no"}">${fb.correct ? t("correct") : t("incorrect")}</p>${questionHtml(q, selected, true, fb)}
-    <div class="card qwrap" data-ql="${qLang()}"><h2>${t("why")}</h2><p class="content">${bi(ex.whyCorrect || (exAr ? exAr.whyCorrect : ""), ex.whyCorrect && exAr ? exAr.whyCorrect : "")}</p>${ex.mindset ? `<p><strong>${t("mindset")}:</strong> <span class="content">${esc(ex.mindset)}</span></p>` : ""}${ex.keyConcept ? `<p><strong>${t("concept")}:</strong> <span class="content">${esc(ex.keyConcept)}</span></p>` : ""}
+    <div class="card qwrap" data-ql="${qLang()}"><h2>${t("why")}</h2><p class="content">${bi(ex.whyCorrect || (exAr ? exAr.whyCorrect : ""), ex.whyCorrect && exAr ? exAr.whyCorrect : "")}</p>${both("mindset", "mindset")}${both("keyConcept", "concept")}
     <div class="row"><span class="tag">${esc(trName(ex.domainName) || "")}</span><span class="tag">${t("task")}: ${esc(trName(ex.taskName) || "")}</span></div>
     ${qid ? `<div class="row" style="margin-top:8px;gap:8px">
       <button class="btn small bm-toggle" data-qid="${esc(qid)}" data-bm="0">🔖 ${t("bookmark")}</button>
