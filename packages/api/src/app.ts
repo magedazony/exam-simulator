@@ -954,8 +954,11 @@ export function createApp(deps: AppDeps): ((req: IncomingMessage, res: ServerRes
       throw e;
     }
     const session = (await store.practiceSession(id, c.claims.sub))!;
+    // Say why a session is shorter than asked: the free daily limit, or too few questions match.
+    const got = Number(session.questionCount);
+    const shortBy = got < count ? (wanted < count ? 'daily_limit' : 'few_questions') : null;
     // 80 seconds a question is the pace of 180 questions in 240 minutes.
-    return { status: 201, body: { ...session, timeLimitSeconds: mode === 'timed' ? session.questionCount * 80 : null } };
+    return { status: 201, body: { ...session, requestedCount: count, shortBy, timeLimitSeconds: mode === 'timed' ? session.questionCount * 80 : null } };
   });
 
   add('GET', '/practice/sessions/:sessionId/questions/:ordinal', async (c) => {

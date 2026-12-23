@@ -493,6 +493,8 @@ describe('HTTP API', { skip: configured ? false : 'PGDATABASE is not set; see sc
     const s = await call('POST', '/practice/sessions', { token: bob.accessToken, body: { mode: 'quick', questionCount: 40 } });
     assert.equal(s.status, 201);
     assert.equal(s.body.questionCount, 15);
+    assert.equal(s.body.requestedCount, 40);
+    assert.equal(s.body.shortBy, 'daily_limit');
 
     const bobId = (await store.userByEmail('bob@example.test'))!.id;
     const qv = store.query(`SELECT id FROM question_versions LIMIT 1;`);

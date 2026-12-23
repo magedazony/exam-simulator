@@ -916,6 +916,18 @@ describe('staff tools', { skip: configured ? false : 'PGDATABASE is not set; see
     assert.equal(store.query(`SELECT count(*) FROM daily_batch_loads WHERE file = '2026-12-18.xlsx';`), '1');
     assert.equal(errors.length, 1);
     assert.deepEqual(await boot().startDailyLoad(), []);
+
+    // A -revise file replaces existing questions (same stem) with a new published version.
+    const optCol = grid[0]!.indexOf('optionA');
+    const stem = String(grid[3]![grid[0]!.indexOf('stem')]);
+    grid[3]![optCol] = 'Revised option text for the balance check';
+    writeFileSync(dir + '2026-12-23-revise.xlsx', writeXlsx([{ name: 'Questions', rows: grid }]));
+    const revised = (await boot().startDailyLoad()) as Json[];
+    assert.equal(revised[0]!.loaded, true, JSON.stringify(revised[0]!.summary));
+    assert.ok(Number((revised[0]!.summary as Json).updated) >= 1, JSON.stringify(revised[0]!.summary));
+    assert.equal(store.query(`SELECT count(*) FROM question_versions v JOIN questions q ON q.current_version_id = v.id
+      JOIN options o ON o.question_version_id = v.id
+      WHERE v.stem = '${stem.replace(/'/g, "''")}' AND v.workflow_state = 'published' AND o.text = 'Revised option text for the balance check';`), '1');
   });
 
   it('lets administrators reset passwords, disable, end access and delete accounts, but not their own', async () => {
