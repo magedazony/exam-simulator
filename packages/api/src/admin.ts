@@ -313,9 +313,11 @@ export interface AdminDeps {
   exhibitUrl: (exhibitId: string) => string;
   /** The server clock, as an ISO timestamp. */
   now: () => string;
+  /** Free full trial given when an email is confirmed (0: none). */
+  trialDays?: number;
 }
 
-export function adminRoutes({ store, blueprintCode, exhibitUrl, now }: AdminDeps): AdminRoute[] {
+export function adminRoutes({ store, blueprintCode, exhibitUrl, now, trialDays = 0 }: AdminDeps): AdminRoute[] {
   const routes: AdminRoute[] = [];
   const add = (method: string, path: string, staff: string[], handler: Handler) =>
     routes.push({ method, path, options: { staff }, handler });
@@ -808,6 +810,7 @@ export function adminRoutes({ store, blueprintCode, exhibitUrl, now }: AdminDeps
     const id = uuid(c.params.userId);
     await store.markVerified(id, now());
     await store.audit(c.claims.sub, 'user.verify_by_admin', 'user', id);
+    await store.grantTrial(id, trialDays, now()).catch(() => false);
     return { status: 204 };
   });
 

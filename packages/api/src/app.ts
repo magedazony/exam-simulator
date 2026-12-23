@@ -61,6 +61,8 @@ export interface AppConfig {
   authRateLimit: number;
   /** Hours after sign-up during which an unconfirmed email can still sign in (0: confirm first). */
   emailGraceHours: number;
+  /** Days of full access given once to a new account when its email is confirmed (0: none). */
+  trialDays: number;
   maxBodyBytes: number;
   /** Shown in authenticator apps. */
   mfaIssuer: string;
@@ -90,6 +92,7 @@ export const DEFAULT_APP_CONFIG: Omit<AppConfig, 'tokenSecret'> = {
   blueprintCode: 'PMP-ECO',
   authRateLimit: 10,
   emailGraceHours: 0,
+  trialDays: 0,
   /** Large enough for an import of 500 questions, or one 1 MiB image as base64. */
   maxBodyBytes: 2 * 1024 * 1024,
   mfaIssuer: 'Qarar Simulator',
@@ -377,6 +380,7 @@ export function createApp(deps: AppDeps): ((req: IncomingMessage, res: ServerRes
     const userId = await store.consumeEmailToken('verify', hashToken(str(c.body, 'token')), iso());
     if (!userId) throw invalid('token', 'is invalid or has expired');
     await store.markVerified(userId, iso());
+    await store.grantTrial(userId, config.trialDays, iso()).catch(() => false);
     // Welcome email once the address is confirmed (best effort).
     const who = await store.profile(userId).catch(() => null);
     if (who && typeof who.email === 'string') sendMail({ to: who.email, purpose: 'welcome', token: '', language: who.language === 'ar' ? 'ar' : 'en' });
@@ -414,6 +418,8 @@ export function createApp(deps: AppDeps): ((req: IncomingMessage, res: ServerRes
           : 'Verify your email address before signing in');
       }
     }
+    // A confirmed account that never had access gets its free full trial at first sign-in.
+    if (user.emailVerifiedAt && config.trialDays > 0) await store.grantTrial(user.id, config.trialDays, iso()).catch(() => false);
     let mfa = false;
     if (user.totpEnabled) {
       if (c.body.otp === undefined || (typeof c.body.otp === 'string' && c.body.otp.trim() === '')) throw new HttpError(401, 'mfa_required', 'Enter the code from your authenticator app');
@@ -1149,7 +1155,7 @@ export function createApp(deps: AppDeps): ((req: IncomingMessage, res: ServerRes
 
   let dailyLoad: Promise<unknown> | null = null;
   let startDaily: () => Promise<unknown> = () => Promise.resolve([]);
-  const adminList = adminRoutes({ store, blueprintCode: config.blueprintCode, exhibitUrl, now: () => iso() });
+  const adminList = adminRoutes({ store, blueprintCode: config.blueprintCode, exhibitUrl, now: () => iso(), trialDays: config.trialDays });
   for (const r of adminList) add(r.method, r.path, r.handler, r.options);
   // Daily question batches go live by themselves (owner's request); see daily-content.ts.
   if (deps.dailyContentDir && deps.adminPage) {

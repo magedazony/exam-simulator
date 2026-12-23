@@ -290,6 +290,44 @@ describe('HTTP API', { skip: configured ? false : 'PGDATABASE is not set; see sc
     newMinute();
   });
 
+  it('gives a confirmed new account its free full trial once, and never to an account that had access', async () => {
+    newMinute();
+    let t = Date.now();
+    const app = createServer(createApp({ store, service: new MockExamService(store), now: () => t, mailer: () => {}, config: { ...DEFAULT_APP_CONFIG, tokenSecret: SECRET, trialDays: 3 } }));
+    await new Promise<void>((r) => app.listen(0, '127.0.0.1', r));
+    const url = `http://127.0.0.1:${(app.address() as AddressInfo).port}/api/v1`;
+    const req = async (method: string, path: string, body?: unknown, token?: string) => {
+      const r = await fetch(`${url}${path}`, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+      return { status: r.status, body: await r.json().catch(() => ({})) as Record<string, unknown> };
+    };
+    const who = { email: 'trial@example.test', password: 'trial period pass 2026' };
+    assert.equal((await req('POST', '/auth/register', { ...who, acceptTerms: true })).status, 201);
+    const id = store.query(`SELECT id FROM users WHERE email = 'trial@example.test';`);
+    store.query(`UPDATE users SET email_verified_at = now() WHERE id = '${id}';`);
+    const tk = (await req('POST', '/auth/login', who)).body.accessToken as string;
+    const acc = (await req('GET', '/me/access', undefined, tk)).body;
+    assert.equal(acc.entitled, true);
+    assert.equal(acc.planCode, 'trial');
+    assert.ok(Math.abs(Date.parse(acc.endsAt as string) - (t + 3 * 86_400_000)) < 120_000);
+    // Once only: signing in again does not add another trial.
+    await req('POST', '/auth/login', who);
+    assert.equal(store.query(`SELECT count(*) FROM entitlements WHERE user_id = '${id}';`), '1');
+    // After it ends the account is back on the free plan.
+    t += 4 * 86_400_000;
+    const tk2 = (await req('POST', '/auth/login', who)).body.accessToken as string;
+    assert.equal((await req('GET', '/me/access', undefined, tk2)).body.entitled, false);
+    // An account that already had access gets no trial.
+    const paid = { email: 'paid@example.test', password: 'paid account pass 2026' };
+    await req('POST', '/auth/register', { ...paid, acceptTerms: true });
+    const pid = store.query(`SELECT id FROM users WHERE email = 'paid@example.test';`);
+    store.query(`UPDATE users SET email_verified_at = now() WHERE id = '${pid}';
+      INSERT INTO entitlements (user_id, plan_code, source, external_ref, starts_at, ends_at) VALUES ('${pid}', 'pass30', 'admin_grant', 'old-pass-${pid}', now() - interval '60 days', now() - interval '30 days');`);
+    await req('POST', '/auth/login', paid);
+    assert.equal(store.query(`SELECT count(*) FROM entitlements WHERE user_id = '${pid}' AND source = 'trial';`), '0');
+    await new Promise<void>((r) => app.close(() => r()));
+    newMinute();
+  });
+
   it('updates the profile with validation', async () => {
     const bad = await call('PATCH', '/me', { token: alice.accessToken, body: { examTargetDate: '31/12/2026' } });
     assert.equal(bad.status, 422);
