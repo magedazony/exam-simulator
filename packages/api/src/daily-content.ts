@@ -32,7 +32,9 @@ export async function loadDailyBatches(opts: {
 }): Promise<Array<{ file: string; summary: unknown; loaded: boolean }>> {
   const { store, dir } = opts;
   if (!existsSync(dir)) return [];
-  const files = readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}\.xlsx$/.test(f)).sort();
+  // YYYY-MM-DD.xlsx adds new questions; YYYY-MM-DD-revise.xlsx replaces existing questions (matched by
+  // stem) with an improved version, e.g. rebalanced options, and publishes it.
+  const files = readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}(-revise)?\.xlsx$/.test(f)).sort();
   if (files.length === 0) return [];
   const done = new Set((await store.dailyBatchesLoaded()));
   const todo = files.filter((f) => !done.has(f));
@@ -47,7 +49,7 @@ export async function loadDailyBatches(opts: {
       params: {}, query: new URLSearchParams(), ip: '127.0.0.1', language: 'en',
       roles: ['administrator'],
       claims: { sub: actor, sid: 'daily-batch', roles: ['administrator'], exp: 0, mfa: true },
-      body: { rows, commit: true, publishNow: true, reviewedConfirmed: true, originalityDeclared: true },
+      body: { rows, commit: true, publishNow: true, reviewedConfirmed: true, originalityDeclared: true, updateExisting: file.endsWith('-revise.xlsx') },
     });
     const body = (reply.body ?? {}) as Json;
     const summary = (body.summary ?? null) as Json | null;

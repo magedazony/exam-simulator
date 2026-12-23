@@ -712,6 +712,12 @@ async function startPractice(req) {
   try {
     const s = await api("POST", "/practice/sessions", req);
     S.practice = { session: s, i: 1, q: null, sel: [], fb: null, started: Date.now(), deadline: s.timeLimitSeconds ? Date.now() + s.timeLimitSeconds * 1000 : null, adaptive: req.mode === "adaptive" };
+    if (s.shortBy === "daily_limit") flash("info", S.lang === "ar"
+      ? `النسخة المجانية فيها ${s.questionCount} سؤال بس فاضلين النهارده من حد الأسئلة اليومي، فالجلسة فيها ${s.questionCount} بدل ${s.requestedCount}. اشترك عشان تتدرب من غير حدود.`
+      : `The free plan has ${s.questionCount} questions left today, so this session has ${s.questionCount} instead of ${s.requestedCount}. Subscribe for unlimited practice.`);
+    else if (s.shortBy === "few_questions") flash("info", S.lang === "ar"
+      ? `لقينا ${s.questionCount} سؤال بس بالاختيارات دي، فالجلسة فيها ${s.questionCount} بدل ${s.requestedCount}. وسّع الاختيارات (المجالات أو الصعوبة أو النوع) عشان تاخد أسئلة أكتر.`
+      : `Only ${s.questionCount} questions match these choices, so this session has ${s.questionCount} instead of ${s.requestedCount}. Widen the choices (domains, difficulty or type) for more.`);
     location.hash = "#practice/run"; render();
   } catch (e) { flash("err", e.code === "no_questions_match" ? t("noMatch") : e.code === "daily_limit_reached" ? t("freeOut") : errText(e)); location.hash = "#practice"; render(); }
 }
