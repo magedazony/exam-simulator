@@ -135,6 +135,7 @@ html[lang="ar"] [data-lang="ar"] { display: revert; }
   padding: 24px;
 }
 @media (max-width: 720px) { #hero .illustration { display: none; } }
+#hero .trial-note { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; background: rgba(242,177,52,.15); font-size: 16px; }
 #hero .byline { margin: 0 0 10px; font-size: 15px; opacity: .85; letter-spacing: .2px; }
 #hero h1 {
   font-size: clamp(28px, 5vw, 46px);
@@ -320,6 +321,8 @@ details > div { padding: 0 20px 16px; color: var(--muted); font-size: 15px; }
         <h1 data-lang="ar">استعد لاختبار PMP، سؤالاً بعد سؤال</h1>
         <p class="lead" data-lang="en">A score of 68% tells you nothing to study. "You escalated too early in 5 of 7 situations" does. Practice questions with explanations, case studies, full 180-question mock exams and a report of your decision patterns, for the July 2026 exam, in Arabic and English.</p>
         <p class="lead" data-lang="ar">درجة 68% مش بتقولك تذاكر إيه. لكن «صعّدت بدري في 5 من 7 مواقف» بتقولك. أسئلة تدريب بشرح، ودراسات حالة، واختبارات كاملة 180 سؤالًا، وتقرير بنمط قراراتك، لامتحان يوليو 2026، بالعربي والإنجليزي.</p>
+        <!--trial--><p class="trial-note" data-lang="en">🎁 <strong>Try everything free for {{TRIAL_DAYS}} days</strong>: full mock exams, case studies and your decision-patterns report. No payment needed.</p>
+        <p class="trial-note" data-lang="ar">🎁 <strong>جرّب كل حاجة مجانًا لمدة {{TRIAL_DAYS}} أيام</strong>: الاختبارات الكاملة ودراسات الحالة وتقرير أنماط قراراتك. من غير أي دفع.</p><!--/trial-->
         <div class="cta-row">
           <a class="btn primary large" href="/app#register" data-lang="en">Create a free account</a>
           <a class="btn primary large" href="/app#register" data-lang="ar">أنشئ حساباً مجانياً</a>
@@ -520,6 +523,8 @@ details > div { padding: 0 20px 16px; color: var(--muted); font-size: 15px; }
         <div class="price-desc" data-lang="en">Start practising with no commitment.</div>
         <div class="price-desc" data-lang="ar">ابدأ التدريب بدون أي التزام.</div>
         <ul class="price-features">
+          <!--trial--><li data-lang="en"><strong>First {{TRIAL_DAYS}} days: everything unlocked</strong></li>
+          <li data-lang="ar"><strong>أول {{TRIAL_DAYS}} أيام: كل حاجة مفتوحة</strong></li><!--/trial-->
           <li data-lang="en">15 practice questions per day</li>
           <li data-lang="ar">15 سؤال تدريبي يومياً</li>
           <li data-lang="en">Spaced-repetition engine</li>
@@ -604,6 +609,12 @@ details > div { padding: 0 20px 16px; color: var(--muted); font-size: 15px; }
     <h2 class="section-title" data-lang="en">Frequently asked questions</h2>
     <h2 class="section-title" data-lang="ar">الأسئلة الشائعة</h2>
     <div class="faq-list">
+      <!--trial--><details>
+        <summary data-lang="en">Can I try everything before paying?</summary>
+        <summary data-lang="ar">أقدر أجرّب كل حاجة قبل ما أدفع؟</summary>
+        <div data-lang="en"><p>Yes. Once you confirm your email you get {{TRIAL_DAYS}} days of full access: unlimited practice, full mock exams, case studies and your decision-patterns report. After that you stay on the free plan (15 questions a day) and keep all your results.</p></div>
+        <div data-lang="ar"><p>أيوه. أول ما تأكد إيميلك بتاخد {{TRIAL_DAYS}} أيام كل حاجة مفتوحة: تدريب بلا حدود، واختبارات كاملة، ودراسات الحالة، وتقرير أنماط قراراتك. بعدها بترجع للنسخة المجانية (15 سؤال في اليوم) ونتايجك كلها بتفضل محفوظة.</p></div>
+      </details><!--/trial-->
       <details>
         <summary data-lang="en">Is this affiliated with PMI?</summary>
         <summary data-lang="ar">هل البرنامج تابع لـ PMI؟</summary>
@@ -701,8 +712,8 @@ details > div { padding: 0 20px 16px; color: var(--muted); font-size: 15px; }
   <div class="wrap" style="text-align:center;max-width:640px">
     <h2 class="section-title" data-lang="en">Ready to pass the PMP?</h2>
     <h2 class="section-title" data-lang="ar">مستعد لاجتياز PMP؟</h2>
-    <p data-lang="en">Practise with real feedback on how you decide, not just a score. Start free today.</p>
-    <p data-lang="ar">اتدرّب مع ملاحظات حقيقية على طريقة قراراتك، مش مجرد درجة. ابدأ مجانًا النهارده.</p>
+    <p data-lang="en">Practise with real feedback on how you decide, not just a score. Start free today<!--trial-->, with {{TRIAL_DAYS}} days of full access<!--/trial-->.</p>
+    <p data-lang="ar">اتدرّب مع ملاحظات حقيقية على طريقة قراراتك، مش مجرد درجة. ابدأ مجانًا النهارده<!--trial-->، ومعاك {{TRIAL_DAYS}} أيام كل حاجة مفتوحة<!--/trial-->.</p>
     <a class="btn primary large" href="/app#register" data-lang="en">Create your free account</a>
     <a class="btn primary large" href="/app#register" data-lang="ar">أنشئ حسابك المجاني</a>
   </div>

@@ -158,6 +158,7 @@ describe('production rehearsal on an empty database', { skip: configured ? false
       community: { channel: 'https://whatsapp.com/channel/0029VbEVrqBADTON0F6IOX3H', group: 'https://chat.whatsapp.com/G5QsWpvGAYX0vr9wiVCZXe' } });
     // The landing page shows the WhatsApp band with both links.
     const home = await (await fetch(`${BASE}/`)).text();
+    assert.ok(home.includes('{{TRIAL_DAYS}}') === false && !home.includes('<!--trial-->'), 'trial markers are filled in');
     assert.ok(home.includes('id="community"') && home.includes('chat.whatsapp.com/G5QsWpvGAYX0vr9wiVCZXe'));
     for (const [path, en, ar] of [['/terms', 'Terms of use', 'شروط الاستخدام'], ['/privacy', 'Privacy policy', 'سياسة الخصوصية']] as const) {
       const legal = await fetch(`${BASE}${path}`);

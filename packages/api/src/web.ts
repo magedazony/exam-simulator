@@ -21,6 +21,8 @@ export interface WebSettings {
   site: { termsUrl: string; privacyUrl: string; supportEmail: string; payment?: { wallet?: string; instapay?: string; whatsapp?: string }; community?: { channel?: string; group?: string } };
   /** Android package name and SHA-256 fingerprints of its signing certificates, for /.well-known/assetlinks.json. */
   android: { packageName: string; certSha256: string[] } | null;
+  /** Days of the free full trial; the landing page mentions it only when above 0. */
+  trialDays?: number;
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -85,6 +87,9 @@ export function buildWebFiles(dir: URL, s: WebSettings): Map<string, WebFile> {
     .replaceAll('{{YEAR}}', String(new Date().getUTCFullYear()))
     .replaceAll('{{SUPPORT_EMAIL}}', esc(s.site.supportEmail || ''))
     .replace('{{COMMUNITY}}', community(s.site.community))
+    // Trial wording: kept with the number of days when there is a trial, removed otherwise.
+    .replace(/<!--trial-->([\s\S]*?)<!--\/trial-->/g, (_m, inner: string) => ((s.trialDays ?? 0) > 0 ? inner : ''))
+    .replaceAll('{{TRIAL_DAYS}}', String(s.trialDays ?? 0))
     .replace('{{TERMS_LINK}}', link(s.site.termsUrl, 'Terms of use · شروط الاستخدام'))
     .replace('{{PRIVACY_LINK}}', link(s.site.privacyUrl, 'Privacy · الخصوصية'))
     .replace('{{SUPPORT_LINK}}', s.site.supportEmail ? link(`mailto:${s.site.supportEmail}`, esc(s.site.supportEmail)) : '');
