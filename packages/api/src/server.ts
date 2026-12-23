@@ -69,7 +69,7 @@ const app = createApp({
   log: (entry) => line(process.stdout, { level: 'info', ...entry }),
   logError,
   webFiles: buildWebFiles(new URL('../../candidate-web/', import.meta.url), {
-    appName: settings.appName, shortName: settings.shortName, publicUrl, site: config.site, android: settings.android,
+    appName: settings.appName, shortName: settings.shortName, publicUrl, site: config.site, android: settings.android, trialDays: config.trialDays,
   }),
   adminPage: readFileSync(new URL('../../admin-web/index.html', import.meta.url), 'utf8'),
   candidatePage: readFileSync(new URL('../../candidate-web/index.html', import.meta.url), 'utf8'),
