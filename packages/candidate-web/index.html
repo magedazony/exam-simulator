@@ -608,6 +608,14 @@ async function homeView() {
     api("GET", "/me/spaced-reviews/due").catch(() => ({ count: 0 })),
     api("GET", "/me/streak").catch(() => null),
   ]);
+  const acc = await api("GET", "/me/access").catch(() => null);
+  const trialLeft = acc && acc.planCode === "trial" && acc.endsAt ? Math.max(1, Math.ceil((Date.parse(acc.endsAt) - Date.now()) / 86400000)) : 0;
+  const trialCard = trialLeft
+    ? `<div class="card" style="border-left:4px solid var(--primary)"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><span>🎁 ${S.lang === "ar"
+        ? `التجربة الكاملة المجانية شغالة: فاضل <strong>${trialLeft}</strong> ${trialLeft === 1 ? "يوم" : "أيام"}. جرّب الاختبار الكامل ودراسات الحالة وتقرير أنماط قراراتك.`
+        : `Your free full trial is on: <strong>${trialLeft}</strong> day${trialLeft === 1 ? "" : "s"} left. Try a full mock exam, case studies and your decision-patterns report.`}</span>
+        ${trialLeft <= 1 ? `<a class="btn primary" href="#plan">${S.lang === "ar" ? "اشترك قبل ما التجربة تخلص" : "Subscribe before it ends"}</a>` : `<a class="btn" href="#plan">${S.lang === "ar" ? "الباقات" : "Plans"}</a>`}</div></div>`
+    : "";
   const weak = d.weakestDomain;
   const readScore = readRes?.score;
   const readinessBand = readScore !== null && readScore !== undefined
@@ -636,6 +644,7 @@ async function homeView() {
 
   paint(seq, `${d.daysToExam !== null && d.daysToExam >= 0 ? `<p class="muted">${t("daysLeft", d.daysToExam)}</p>` : ""}
     ${streakCard}
+    ${trialCard}
     ${reviewBadge}
     <div class="card"><span class="muted">${t("readiness")}</span>${readinessBand}<span class="muted">${t("bandRule")}</span></div>
     <div class="card accent"><span class="muted">${t("today")}</span><h2>${weak ? esc(t("recWeak", domainName(weak.key))) : t("recFirst")}</h2><button class="primary" id="go">${t("start")}</button></div>
@@ -1266,7 +1275,7 @@ async function planView() {
     } catch { playItems = new Map(); }
   }
   const status = (acc.entitled
-    ? `<span class="big">${t("planPass")}</span>${acc.endsAt ? `<span class="muted">${esc(t("until", dateText(acc.endsAt)))}</span>` : ""}`
+    ? `<span class="big">${acc.planCode === "trial" ? (S.lang === "ar" ? "تجربة كاملة مجانية" : "Free full trial") : t("planPass")}</span>${acc.endsAt ? `<span class="muted">${esc(t("until", dateText(acc.endsAt)))}</span>` : ""}`
     : `<span class="big">${t("planFree")}</span><span class="muted">${esc(t("freeLeft", acc.practiceLeftToday, acc.freeDailyPractice))}</span>`)
     + (acc.course ? `<span class="muted">${S.lang === "ar" ? "الكورس المسجّل: مفعّل" : "Recorded course: active"}${acc.courseEndsAt ? " · " + esc(t("until", dateText(acc.courseEndsAt))) : ""}</span>` : "");
   const playPrice = (pr) => { try { return new Intl.NumberFormat(S.lang === "ar" ? "ar-EG" : "en-GB", { style: "currency", currency: pr.currency }).format(Number(pr.value)); } catch { return pr.value + " " + pr.currency; } };

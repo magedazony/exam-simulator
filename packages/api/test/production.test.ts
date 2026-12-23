@@ -194,9 +194,10 @@ describe('production rehearsal on an empty database', { skip: configured ? false
     const { accessToken } = (await login.json()) as { accessToken: string };
     assert.equal(((await (await api('/me', undefined, accessToken)).json()) as { language: string }).language, 'ar');
 
-    // With an empty bank a full mock exam cannot be built yet; the server says so plainly.
+    // The confirmed account is on its free full trial, so a mock exam is allowed; with an
+    // empty bank it cannot be built yet, and the server says so plainly.
     const mock = await api('/exams/attempts', {}, accessToken);
-    assert.equal(mock.status, 402); // a free account is asked to unlock first
+    assert.equal(mock.status, 503);
 
     // Rate limiting counts the client address from X-Forwarded-For (one trusted proxy).
     let limited = 0;

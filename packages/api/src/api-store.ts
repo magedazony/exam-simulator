@@ -661,6 +661,11 @@ export class ApiStore extends PsqlStore {
     );
   }
 
+  /** Starts the free full trial if the account is confirmed and has never had access. */
+  async grantTrial(userId: string, days: number, now: string): Promise<boolean> {
+    return await this.run(`SELECT grant_trial(${lit.uuid(userId)}, ${lit.int(days)}, ${ts(now)});`) === 't';
+  }
+
   /** Who received the entitlement for a store transaction or code, if anyone. */
   async entitlementOwner(source: string, ref: string): Promise<string | null> {
     const id = await this.run(`SELECT user_id FROM entitlements WHERE source = ${lit.text(source)} AND external_ref = ${lit.text(ref)};`);
