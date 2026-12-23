@@ -881,6 +881,43 @@ describe('staff tools', { skip: configured ? false : 'PGDATABASE is not set; see
     assert.deepEqual(await boot().startDailyLoad(), []);
   });
 
+  // Until 23 December 2026 a batch was recorded as loaded even when a row was rejected
+  // (here a task code the blueprint does not have), so the row never went live and the
+  // reason only reached the access log; fixing the file changed nothing.
+  it('does not record a daily batch with a rejected row as loaded, and imports the fixed file at the next start-up', async () => {
+    const { mkdtempSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { readXlsxSheets } = await import('../src/xlsx.ts');
+    const { writeXlsx } = await import('../src/xlsx-write.ts');
+    const dir = mkdtempSync(`${tmpdir()}/daily-`) + '/';
+    const grid = readXlsxSheets(readFileSync(new URL('../../../content/daily/2026-12-18.xlsx', import.meta.url)))[0]!.rows;
+    const col = grid[0]!.indexOf('taskCode');
+    const good = grid[3]![col]!;
+    const save = (code: string) => { grid[3]![col] = code; writeFileSync(dir + '2026-12-18.xlsx', writeXlsx([{ name: 'Questions', rows: grid }])); };
+    save('PEOPLE-99');
+    const adminPage = readFileSync(new URL('../../admin-web/index.html', import.meta.url), 'utf8');
+    const errors: string[] = [];
+    const boot = () => createApp({ store, service: new MockExamService(store), now: () => clock.t, mailer: () => {}, logError: (m) => errors.push(m), config: { ...DEFAULT_APP_CONFIG, tokenSecret: SECRET }, adminPage, dailyContentDir: dir });
+    const first = (await boot().startDailyLoad()) as Json[];
+    assert.equal(first[0]!.loaded, false);
+    assert.equal((first[0]!.summary as Json).invalid, 1);
+    assert.equal((first[0]!.summary as Json).published, 14);
+    assert.equal(store.query(`SELECT count(*) FROM daily_batch_loads WHERE file = '2026-12-18.xlsx';`), '0');
+    assert.equal(errors.length, 1);
+    assert.match(errors[0]!, /daily batch 2026-12-18\.xlsx not complete.*sheet row 4: taskCode/);
+    // The file is fixed and deployed: only the missing row is imported, then the batch counts as loaded.
+    save(good);
+    const second = (await boot().startDailyLoad()) as Json[];
+    const sum = second[0]!.summary as Json;
+    assert.equal(second[0]!.loaded, true, JSON.stringify(sum));
+    assert.equal(sum.committed, 1);
+    assert.equal(sum.published, 1);
+    assert.equal(sum.duplicates, 14);
+    assert.equal(store.query(`SELECT count(*) FROM daily_batch_loads WHERE file = '2026-12-18.xlsx';`), '1');
+    assert.equal(errors.length, 1);
+    assert.deepEqual(await boot().startDailyLoad(), []);
+  });
+
   it('lets administrators reset passwords, disable, end access and delete accounts, but not their own', async () => {
     const made = await call('POST', '/admin/users', tk('admin'), { email: 'managed@example.test', days: 30 });
     assert.equal(made.status, 201);
