@@ -1156,7 +1156,7 @@ export function createApp(deps: AppDeps): ((req: IncomingMessage, res: ServerRes
     const importRoute = adminList.find((r) => r.method === 'POST' && r.path === '/admin/imports')!;
     const dir = deps.dailyContentDir, page = deps.adminPage;
     // Started by the server once it is listening, so a slow load never delays start-up.
-    startDaily = () => (dailyLoad ??= loadDailyBatches({ store, dir, adminPage: page, importRoute, log: (e) => deps.log?.(e as unknown as AccessLogEntry) })
+    startDaily = () => (dailyLoad ??= loadDailyBatches({ store, dir, adminPage: page, importRoute, log: (e) => deps.log?.(e as unknown as AccessLogEntry), logError })
       .catch((e: unknown) => { deps.logError?.(`daily batches not loaded: ${e instanceof Error ? e.message : String(e)}`); return []; }));
   }
   for (const r of courseRoutes({ store, now: () => iso(), access, bunny: config.bunny, publicUrl: config.publicUrl ?? '' })) add(r.method, r.path, r.handler, r.options);

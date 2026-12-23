@@ -27,7 +27,9 @@ export async function loadDailyBatches(opts: {
   adminPage: string;
   importRoute: AdminRoute;
   log: (entry: Json) => void;
-}): Promise<Array<{ file: string; summary: unknown }>> {
+  /** Problems a person must fix (Render shows these in the service log). */
+  logError?: (message: string) => void;
+}): Promise<Array<{ file: string; summary: unknown; loaded: boolean }>> {
   const { store, dir } = opts;
   if (!existsSync(dir)) return [];
   const files = readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}\.xlsx$/.test(f)).sort();
@@ -38,7 +40,7 @@ export async function loadDailyBatches(opts: {
   const actor = await store.dailyBatchActor();
   if (!actor) { opts.log({ message: 'daily batches waiting: no active administrator yet', files: todo }); return []; }
   const read = gridReader(opts.adminPage);
-  const out: Array<{ file: string; summary: unknown }> = [];
+  const out: Array<{ file: string; summary: unknown; loaded: boolean }> = [];
   for (const file of todo) {
     const rows = read(readXlsxSheets(readFileSync(dir + file))[0]!.rows);
     const reply = await opts.importRoute.handler({
@@ -47,10 +49,27 @@ export async function loadDailyBatches(opts: {
       claims: { sub: actor, sid: 'daily-batch', roles: ['administrator'], exp: 0, mfa: true },
       body: { rows, commit: true, publishNow: true, reviewedConfirmed: true, originalityDeclared: true },
     });
-    const summary = (reply.body as Json | undefined)?.summary ?? null;
+    const body = (reply.body ?? {}) as Json;
+    const summary = (body.summary ?? null) as Json | null;
+    // A batch with a row that did not import or publish is not recorded as loaded:
+    // the problem goes to the error log, and once the file is fixed the next start-up
+    // imports the missing rows (rows already in the bank are skipped as duplicates).
+    const problems = [
+      ...((body.rows ?? []) as Array<{ row: number; status: string; errors: Array<{ field: string; message: string }> }>)
+        .filter((r) => r.status === 'invalid')
+        .map((r) => `sheet row ${r.row + 1}: ${r.errors.map((e) => `${e.field} ${e.message}`).join('; ')}`),
+      ...((body.publishFailed ?? []) as Json[]).map((f) => `not published: ${JSON.stringify(f).slice(0, 200)}`),
+    ];
+    if (reply.status !== 200 || !summary || problems.length > 0) {
+      const why = problems.length ? problems.slice(0, 20).join(' | ') : `import answered ${reply.status}`;
+      (opts.logError ?? ((m: string) => console.error(m)))(`daily batch ${file} not complete, will retry at next start-up: ${why}`);
+      opts.log({ message: 'daily batch incomplete', file, summary });
+      out.push({ file, summary, loaded: false });
+      continue;
+    }
     await store.markDailyBatchLoaded(file, summary);
     opts.log({ message: 'daily batch loaded', file, summary });
-    out.push({ file, summary });
+    out.push({ file, summary, loaded: true });
   }
   return out;
 }
