@@ -606,6 +606,18 @@ export class ApiStore extends PsqlStore {
     return await this.one(`SELECT exhibit_image(${lit.uuid(exhibitId)});`);
   }
 
+  async questionCount(): Promise<number> {
+    return Number(await this.run(`SELECT count(*) FROM questions;`));
+  }
+
+  async touchUser(userId: string, now: string): Promise<void> {
+    await this.run(`SELECT touch_user(${lit.uuid(userId)}, ${ts(now)});`);
+  }
+
+  async onlineNow(now: string): Promise<number> {
+    return Number(await this.run(`SELECT online_now(${ts(now)});`));
+  }
+
   async findUsers(query: string, sort = 'newest'): Promise<Array<Record<string, unknown>>> {
     return await this.one(`SELECT admin_find_users(${lit.text(query)}, ${lit.text(sort)});`) ?? [];
   }

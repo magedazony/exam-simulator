@@ -1028,7 +1028,7 @@ paths:
       x-roles: [administrator]
       parameters:
         - { name: q, in: query, schema: { type: string, maxLength: 100 } }
-        - { name: sort, in: query, schema: { type: string, enum: [newest, oldest, last_sign_in, email], default: newest } }
+        - { name: sort, in: query, schema: { type: string, enum: [newest, oldest, last_sign_in, email, active], default: newest } }
       responses:
         '200':
           description: Up to 200 accounts whose email contains the query, newest sign-up first unless sort says otherwise
@@ -1039,6 +1039,7 @@ paths:
                 required: [items]
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/AdminUser' } }
+                  onlineNow: { type: integer, description: People with a signed-in request in the last 5 minutes }
         '422': { $ref: '#/components/responses/Problem' }
     post:
       tags: [admin]
@@ -2506,4 +2507,5 @@ components:
         mfaEnabled: { type: boolean }
         roles: { type: array, items: { type: string } }
         lastSignInAt: { type: [string, 'null'], format: date-time }
+        lastSeenAt: { type: [string, 'null'], format: date-time, description: Last signed-in request (updated at most once a minute) }
         access: { type: object }

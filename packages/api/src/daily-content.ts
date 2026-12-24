@@ -63,6 +63,12 @@ export async function loadDailyBatches(opts: {
         .map((r) => `sheet row ${r.row + 1}: ${r.errors.map((e) => `${e.field} ${e.message}`).join('; ')}`),
       ...((body.publishFailed ?? []) as Json[]).map((f) => `not published: ${JSON.stringify(f).slice(0, 200)}`),
     ];
+    // A database with no questions at all (a fresh install) has nothing to revise: wait quietly.
+    if (file.endsWith('-revise.xlsx') && summary && Number(summary.updated ?? 0) === 0 && await store.questionCount() === 0) {
+      opts.log({ message: 'revise batch waiting: the bank is empty', file });
+      out.push({ file, summary, loaded: false });
+      continue;
+    }
     if (reply.status !== 200 || !summary || problems.length > 0) {
       const why = problems.length ? problems.slice(0, 20).join(' | ') : `import answered ${reply.status}`;
       (opts.logError ?? ((m: string) => console.error(m)))(`daily batch ${file} not complete, will retry at next start-up: ${why}`);
