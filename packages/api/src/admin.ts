@@ -527,6 +527,9 @@ export function adminRoutes({ store, blueprintCode, exhibitUrl, now, trialDays =
     const applyKey = translateOnly && c.body.applyKey === true;
     if (commit && applyKey && !isAdmin(c)) throw new HttpError(403, 'forbidden', 'Only administrators can change answer keys while importing');
     const updateExisting = c.body.updateExisting === true || translateOnly;
+    // updateOnly (daily -revise files): a row must update an existing question; one whose stem
+    // matches nothing is rejected instead of being created as a new question.
+    const updateOnly = updateExisting && c.body.updateOnly === true;
     const stemNorms = checked.map((r) => {
       if (!r.doc) return [] as string[];
       const list = [normalizeStem(String(r.doc.stem))];
@@ -547,6 +550,10 @@ export function adminRoutes({ store, blueprintCode, exhibitUrl, now, trialDays =
       firstSeen.set(norm, r.row);
       if (updateExisting && await store.questionIdByStem(stemNorms[i]!) !== null) {
         report.push({ row: r.row, status: 'update', errors: [] });
+        continue;
+      }
+      if (updateOnly) {
+        report.push({ row: r.row, status: 'invalid', errors: [{ field: 'stem', message: 'no existing question has this stem, so there is nothing to update' }] });
         continue;
       }
       if (inBank.has(norm)) {

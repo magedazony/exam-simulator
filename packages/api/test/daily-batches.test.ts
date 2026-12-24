@@ -56,6 +56,58 @@ describe('daily question batches', () => {
   }
 });
 
+// The longest option should not give the answer away. On 23 December 2026 a student noticed
+// that the correct option was usually the longest; from the 24 December batch on, no
+// single-answer question may have a correct option 20% longer than every distractor, and the
+// correct option may be the longest in at most a quarter of a batch's single-answer questions.
+// A -revise file updates live questions matched by stem, so each row must match a published
+// question in the master bank (with its public code) and be identical to that bank row.
+const clearlyLongest = (d: Json) => {
+  const key = d.options.find((o: Json) => o.isCorrect);
+  const others = d.options.filter((o: Json) => !o.isCorrect).map((o: Json) => String(o.text).length);
+  return { longest: String(key.text).length > Math.max(...others), clearly: String(key.text).length >= 1.2 * Math.max(...others) };
+};
+const revises = existsSync(dir) ? readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}-revise\.xlsx$/.test(f)).sort() : [];
+
+describe('option length balance and revise files', () => {
+  const grid = readXlsxSheets(readFileSync(`${ROOT}content/pmp-question-bank-complete.xlsx`))[0]!.rows;
+  const head = grid[0]!.map(String);
+  const bankRows = grid.slice(1).map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? null])));
+  const bankByStem = new Map(bankRows.map((r) => [norm(String(r.stem)), r]));
+
+  for (const file of files.filter((f) => f >= '2026-12-24.xlsx')) {
+    it(`${file}: the correct option does not stand out by length`, () => {
+      const singles = gridToDrafts(readXlsxSheets(readFileSync(dir + file))[0]!.rows).filter((d) => d.type === 'single');
+      for (const d of singles) assert.ok(!clearlyLongest(d).clearly, `${file}: correct option clearly longest in "${String(d.stem).slice(0, 60)}"`);
+      const longest = singles.filter((d) => clearlyLongest(d).longest).length;
+      assert.ok(longest <= Math.ceil(singles.length / 4), `${file}: correct option is the longest in ${longest}/${singles.length}`);
+    });
+  }
+
+  for (const file of revises) {
+    it(`${file}: every row updates a published bank question, matches the bank and is balanced`, () => {
+      const g = readXlsxSheets(readFileSync(dir + file))[0]!.rows;
+      assert.deepEqual(g[0]!.map(String), head, `${file}: headers differ from the bank`);
+      const drafts = gridToDrafts(g);
+      assert.ok(drafts.length > 0, 'no rows');
+      for (const [i, r] of g.slice(1).entries()) {
+        const at = `${file} row ${i + 2}`;
+        const row = Object.fromEntries(head.map((h, j) => [h, r[j] ?? null]));
+        const b = bankByStem.get(norm(String(row.stem)));
+        assert.ok(b, `${at}: stem matches no question in the bank, so it would be published as a new question`);
+        assert.ok(b.publicCode && b.workflowState === 'published', `${at}: matches ${b.publicCode ?? 'a row without a public code'} (${b.workflowState}), not a published question`);
+        for (const h of head) assert.equal(String(row[h] ?? ''), String(b[h] ?? ''), `${at}: ${h} differs from the bank row`);
+        const d = drafts[i]!;
+        for (const o of d.options) assert.ok(o.text && o.textAr && o.rationale && o.rationaleAr, `${at}: every option needs text and rationale in both languages`);
+        if (d.type === 'single') {
+          assert.equal(d.options.filter((o: Json) => o.isCorrect).length, 1, `${at}: one key`);
+          assert.ok(!clearlyLongest(d).clearly, `${at}: correct option is still clearly the longest`);
+        }
+      }
+    });
+  }
+});
+
 // The counts people read (README, DEPLOY and the bank's own "Read me" sheet) must
 // match the bank. Before 19 December 2026 the "Read me" sheet still said 840
 // questions and 702 AI-assisted rows after two daily batches had been added.
