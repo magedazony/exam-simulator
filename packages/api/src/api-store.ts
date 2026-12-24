@@ -606,6 +606,10 @@ export class ApiStore extends PsqlStore {
     return await this.one(`SELECT exhibit_image(${lit.uuid(exhibitId)});`);
   }
 
+  async questionCount(): Promise<number> {
+    return Number(await this.run(`SELECT count(*) FROM questions;`));
+  }
+
   async touchUser(userId: string, now: string): Promise<void> {
     await this.run(`SELECT touch_user(${lit.uuid(userId)}, ${ts(now)});`);
   }
