@@ -1157,6 +1157,7 @@ export function createApp(deps: AppDeps): ((req: IncomingMessage, res: ServerRes
   });
 
   let dailyLoad: Promise<unknown> | null = null;
+  const lastSeenWrites = new Map<string, number>();
   let startDaily: () => Promise<unknown> = () => Promise.resolve([]);
   const adminList = adminRoutes({ store, blueprintCode: config.blueprintCode, exhibitUrl, now: () => iso(), trialDays: config.trialDays });
   for (const r of adminList) add(r.method, r.path, r.handler, r.options);
@@ -1410,6 +1411,13 @@ export function createApp(deps: AppDeps): ((req: IncomingMessage, res: ServerRes
         throw new HttpError(401, 'unauthenticated', 'Sign in to continue');
       }
       claims = verified;
+      // "Last seen": refreshed at most once a minute per person, without delaying the request.
+      const seen = lastSeenWrites.get(claims.sub) ?? 0;
+      if (deps.now() - seen > 60_000) {
+        lastSeenWrites.set(claims.sub, deps.now());
+        if (lastSeenWrites.size > 10_000) lastSeenWrites.clear();
+        void store.touchUser(claims.sub, iso()).catch(() => {});
+      }
     }
     let roles = claims.roles;
     if (route.staff) {

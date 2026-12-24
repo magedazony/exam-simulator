@@ -117,7 +117,7 @@ export const AR_MESSAGES: Record<string, string> = {
   'Keep at least one active administrator': 'لازم يفضل مدير نشط واحد على الأقل',
   'Unknown account status': 'حالة حساب غير معروفة',
   'must be active or disabled': 'يجب أن تكون active أو disabled',
-  'must be newest, oldest, last_sign_in or email': 'يجب أن يكون newest أو oldest أو last_sign_in أو email',
+  'must be newest, oldest, last_sign_in, email or active': 'يجب أن يكون newest أو oldest أو last_sign_in أو email أو active',
   'You cannot reset your own two-factor sign-in': 'لا يمكنك إعادة ضبط التحقق بخطوتين لنفسك',
   'Unknown role': 'دور غير معروف',
   'Unknown plan': 'خطة غير معروفة',

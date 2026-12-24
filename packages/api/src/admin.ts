@@ -785,8 +785,8 @@ export function adminRoutes({ store, blueprintCode, exhibitUrl, now, trialDays =
 
   add('GET', '/admin/users', ROLES.admins, async (c) => {
     const sort = c.query.get('sort') ?? 'newest';
-    if (!['newest', 'oldest', 'last_sign_in', 'email'].includes(sort)) throw invalid('sort', 'must be newest, oldest, last_sign_in or email');
-    return { status: 200, body: { items: await store.findUsers((c.query.get('q') ?? '').slice(0, 100), sort) } };
+    if (!['newest', 'oldest', 'last_sign_in', 'email', 'active'].includes(sort)) throw invalid('sort', 'must be newest, oldest, last_sign_in, email or active');
+    return { status: 200, body: { items: await store.findUsers((c.query.get('q') ?? '').slice(0, 100), sort), onlineNow: await store.onlineNow(now()) } };
   });
 
   // A ready-to-use account for someone to try the app: the email is already

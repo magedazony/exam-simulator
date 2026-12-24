@@ -174,7 +174,7 @@ const AR = {
   // users
   "Email contains": "البريد يحتوي على", "Search": "بحث", "Changing roles signs the person out. Reset two-factor sign-in only after confirming who is asking, for example by phone; they enrol again at next sign-in.": "تغيير الأدوار يُخرج الشخص من حسابه. لا تُعِد ضبط التحقق بخطوتين إلا بعد التأكد من هوية صاحب الطلب، مثلاً بالهاتف؛ وسيعيد الإعداد عند الدخول التالي.",
   "New password, disable and delete all sign the person out. You cannot use them on your own account. Deleting removes the person's personal data and cannot be undone.": "كلمة السر الجديدة والإيقاف والحذف كلها بتسجّل خروج الشخص. لا يمكنك استخدامها على حسابك. الحذف يمسح البيانات الشخصية ولا يمكن التراجع عنه.",
-  "Last sign-in": "آخر دخول", "Signed up": "تاريخ التسجيل", "Sort by": "ترتيب حسب", "Newest sign-up first": "الأحدث تسجيلًا أولًا", "Oldest sign-up first": "الأقدم تسجيلًا أولًا", "Email (A–Z)": "الإيميل (أ–ي)", "{n} accounts shown (up to 200).": "معروض {n} حساب (بحد أقصى 200).", "Never": "لم يدخل بعد", "Access": "الوصول", "until": "حتى", "Free": "مجاني", "New password": "كلمة سر جديدة", "End access": "إنهاء الوصول", "Enable": "تفعيل", "Disable": "إيقاف", "Delete": "حذف", "Disabled": "موقوف",
+  "Last sign-in": "آخر دخول", "Signed up": "تاريخ التسجيل", "Last activity": "آخر نشاط", "Online now": "متصل الآن", "{n} online now": "{n} متصل الآن", "Show them": "اعرضهم", "Active now first": "المتصلين الآن أولًا", "Sort by": "ترتيب حسب", "Newest sign-up first": "الأحدث تسجيلًا أولًا", "Oldest sign-up first": "الأقدم تسجيلًا أولًا", "Email (A–Z)": "الإيميل (أ–ي)", "{n} accounts shown (up to 200).": "معروض {n} حساب (بحد أقصى 200).", "Never": "لم يدخل بعد", "Access": "الوصول", "until": "حتى", "Free": "مجاني", "New password": "كلمة سر جديدة", "End access": "إنهاء الوصول", "Enable": "تفعيل", "Disable": "إيقاف", "Delete": "حذف", "Disabled": "موقوف",
   "Set a new temporary password for {email}? Their current password stops working and they are signed out.": "تعيين كلمة سر مؤقتة جديدة لـ {email}؟ كلمة السر الحالية ستتوقف ويتم تسجيل خروجه.",
   "New password set. Copy the message now: the password is not shown again.": "تم تعيين كلمة السر. انسخ الرسالة الآن: كلمة السر لن تظهر مرة أخرى.",
   "Disable this account? The person is signed out and cannot sign in until you enable it again.": "إيقاف هذا الحساب؟ سيتم تسجيل خروج الشخص ولن يستطيع الدخول حتى تفعّله مرة أخرى.",
@@ -821,7 +821,7 @@ async function reportsView() {
 async function usersView() {
   const params = new URLSearchParams(location.hash.split("?")[1] || "");
   const q = params.get("q") || "";
-  const sort = ["newest", "oldest", "last_sign_in", "email"].includes(params.get("sort")) ? params.get("sort") : "newest";
+  const sort = ["newest", "oldest", "last_sign_in", "email", "active"].includes(params.get("sort")) ? params.get("sort") : "newest";
   const r = await api("GET", "/admin/users?q=" + encodeURIComponent(q) + "&sort=" + sort);
   const when = (v) => (v ? esc(new Date(v).toLocaleString(dateFmt(), { dateStyle: "medium", timeStyle: "short" })) : `<span class="muted">${t("Never")}</span>`);
   const ROLE_NAMES = [["student", "Student"], ["content_author", "Author"], ["content_reviewer", "Reviewer"], ["administrator", "Administrator"]];
@@ -832,14 +832,15 @@ async function usersView() {
     <label>${t("Days of full access")}<input id="nu-days" type="number" min="0" max="365" value="7"></label>
     <button class="primary" type="submit">${t("Create account")}</button></div><div id="nu-out"></div></form>
     <form class="panel" id="user-search"><div class="row"><label style="flex:1">${t("Email contains")}<input id="uq" dir="ltr" value="${esc(q)}"></label>
-      <label>${t("Sort by")}<select id="usort">${[["newest", "Newest sign-up first"], ["oldest", "Oldest sign-up first"], ["last_sign_in", "Last sign-in"], ["email", "Email (A–Z)"]].map(([k, n]) => `<option value="${k}"${k === sort ? " selected" : ""}>${t(n)}</option>`).join("")}</select></label>
-      <button type="submit">${t("Search")}</button></div><p class="muted">${t("{n} accounts shown (up to 200).").replace("{n}", r.items.length)}</p></form>
+      <label>${t("Sort by")}<select id="usort">${[["newest", "Newest sign-up first"], ["active", "Active now first"], ["oldest", "Oldest sign-up first"], ["last_sign_in", "Last sign-in"], ["email", "Email (A–Z)"]].map(([k, n]) => `<option value="${k}"${k === sort ? " selected" : ""}>${t(n)}</option>`).join("")}</select></label>
+      <button type="submit">${t("Search")}</button></div><p class="muted"><strong>🟢 ${t("{n} online now").replace("{n}", r.onlineNow ?? 0)}</strong> <a href="#users?sort=active">${t("Show them")}</a> · ${t("{n} accounts shown (up to 200).").replace("{n}", r.items.length)}</p></form>
     <div class="panel"><p class="muted">${t("Changing roles signs the person out. Reset two-factor sign-in only after confirming who is asking, for example by phone; they enrol again at next sign-in.")}</p>
     <p class="muted">${t("New password, disable and delete all sign the person out. You cannot use them on your own account. Deleting removes the person's personal data and cannot be undone.")}</p>
     <div id="pw-out"></div>
-    ${table(r.items, [["Email", (u) => `<span dir="ltr">${esc(u.email)}</span>${u.status !== "active" ? " " + pill(u.status) : ""}`],
+    ${table(r.items, [["Email", (u) => `${u.lastSeenAt && Date.now() - Date.parse(u.lastSeenAt) < 300000 ? `<span title="${t("Online now")}">🟢</span> ` : ""}<span dir="ltr">${esc(u.email)}</span>${u.status !== "active" ? " " + pill(u.status) : ""}`],
       ["Signed up", (u) => when(u.createdAt)],
       ["Last sign-in", (u) => when(u.lastSignInAt)],
+      ["Last activity", (u) => (u.lastSeenAt && Date.now() - Date.parse(u.lastSeenAt) < 300000 ? `<strong>${t("Online now")}</strong>` : when(u.lastSeenAt))],
       ["Access", (u) => (u.access && u.access.entitled ? `${esc(u.access.planCode)}<br><span class="muted">${t("until")} ${esc(new Date(u.access.endsAt).toLocaleDateString(dateFmt()))}</span>` : `<span class="muted">${t("Free")}</span>`)],
       ["Roles", (u) => `<div class="row" data-user="${u.id}">${ROLE_NAMES.map(([k, n]) => `<label class="inline"><input type="checkbox" value="${k}"${u.roles.includes(k) ? " checked" : ""}> ${t(n)}</label>`).join("")}</div>`],
       ["Two-factor", (u) => (u.mfaEnabled ? pill("active") : `<span class="muted">${t("Off")}</span>`)],

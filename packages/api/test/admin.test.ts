@@ -961,6 +961,10 @@ describe('staff tools', { skip: configured ? false : 'PGDATABASE is not set; see
     const byEmail = (await call('GET', '/admin/users?sort=email', tk('admin'))).body.items.map((u: Json) => u.email);
     assert.deepEqual(byEmail, [...byEmail].sort());
     assert.equal((await call('GET', '/admin/users?sort=random', tk('admin'))).status, 422);
+    // Activity: the signed-in request above marks the account as seen; sort=active lists it first.
+    const active = await call('GET', '/admin/users?sort=active', tk('admin'));
+    assert.ok(active.body.onlineNow >= 1);
+    assert.ok(active.body.items[0].lastSeenAt);
 
     // Only administrators, never on yourself.
     assert.equal((await call('POST', `/admin/users/${id}/password`, tk('author'))).status, 403);
