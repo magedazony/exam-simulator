@@ -928,6 +928,24 @@ describe('staff tools', { skip: configured ? false : 'PGDATABASE is not set; see
     assert.equal(store.query(`SELECT count(*) FROM question_versions v JOIN questions q ON q.current_version_id = v.id
       JOIN options o ON o.question_version_id = v.id
       WHERE v.stem = '${stem.replace(/'/g, "''")}' AND v.workflow_state = 'published' AND o.text = 'Revised option text for the balance check';`), '1');
+
+    // Until 24 December 2026 a -revise row whose stem matched no question (a typo, or a stem
+    // edited on the server) was created and published as a brand-new question, a live duplicate.
+    // Now the row is rejected, nothing is created, and the batch waits for a fixed file.
+    const typo = stem.replace(/\.$/, '') + ' (typo)';
+    const row = [...grid[3]!];
+    row[grid[0]!.indexOf('stem')] = typo;
+    row[grid[0]!.indexOf('stemAr')] = 'نص مختلف لا يطابق أي سؤال';
+    writeFileSync(dir + '2026-12-24-revise.xlsx', writeXlsx([{ name: 'Questions', rows: [grid[0]!, row] }]));
+    const before = store.query('SELECT count(*) FROM questions;');
+    const stray = (await boot().startDailyLoad()) as Json[];
+    assert.equal(stray[0]!.loaded, false, JSON.stringify(stray[0]!.summary));
+    assert.equal((stray[0]!.summary as Json).invalid, 1);
+    assert.equal((stray[0]!.summary as Json).committed, 0);
+    assert.equal(store.query('SELECT count(*) FROM questions;'), before);
+    assert.equal(store.query(`SELECT count(*) FROM question_versions WHERE stem = '${typo.replace(/'/g, "''")}';`), '0');
+    assert.equal(store.query(`SELECT count(*) FROM daily_batch_loads WHERE file = '2026-12-24-revise.xlsx';`), '0');
+    assert.match(errors.at(-1)!, /daily batch 2026-12-24-revise\.xlsx not complete.*nothing to update/);
   });
 
   it('lets administrators reset passwords, disable, end access and delete accounts, but not their own', async () => {

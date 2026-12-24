@@ -186,6 +186,7 @@ export const AR_MESSAGES: Record<string, string> = {
   'must hold 1 to 30 rows, each with one text cell per heading': 'يجب أن يحتوي على 1 إلى 30 صفاً، في كل صف خلية نصية لكل عنوان',
   'must hold 1 to 500 rows': 'يجب أن يحتوي على 1 إلى 500 صف',
   'the same stem already exists in the bank': 'نص السؤال نفسه موجود في البنك بالفعل',
+  'no existing question has this stem, so there is nothing to update': 'لا يوجد سؤال بهذا النص، فلا شيء يُحدَّث',
   'is not a workflow state': 'ليست مرحلة من مراحل سير العمل',
   'confirm that you reviewed these questions': 'أكّد أنك راجعت هذه الأسئلة',
   'confirm that these questions are original': 'أكّد أن هذه الأسئلة أصلية',
