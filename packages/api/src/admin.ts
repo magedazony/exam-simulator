@@ -537,6 +537,7 @@ export function adminRoutes({ store, blueprintCode, exhibitUrl, now, trialDays =
       return list;
     });
     const firstSeen = new Map<string, number>();
+    let liveShapes: Array<{ label: string; shape: ReturnType<typeof stemShape> }> | undefined;
 
     const report: Array<{ row: number; status: string; errors: Array<{ field: string; message: string }> }> = [];
     for (const [i, r] of checked.entries()) {
@@ -549,11 +550,30 @@ export function adminRoutes({ store, blueprintCode, exhibitUrl, now, trialDays =
       }
       firstSeen.set(norm, r.row);
       if (updateExisting && await store.questionIdByStem(stemNorms[i]!) !== null) {
+        // A daily -revise file may reword a live question but never change its answer key: a
+        // row whose correct options differ from the published version is rejected.
+        const type = String(r.doc.type);
+        if (updateOnly && (type === 'single' || type === 'multiple' || type === 'hotspot')) {
+          const live = await store.publishedKeyByStem(stemNorms[i]!);
+          const key = (r.doc.options as Array<{ isCorrect: boolean }>).map((o) => o.isCorrect);
+          if (live && (live.length !== key.length || live.some((v, j) => v !== key[j]))) {
+            report.push({ row: r.row, status: 'invalid', errors: [{ field: 'correct', message: 'differs from the answer key of the published question; a revise file may not change the key or the number of options' }] });
+            continue;
+          }
+        }
         report.push({ row: r.row, status: 'update', errors: [] });
         continue;
       }
       if (updateOnly) {
-        report.push({ row: r.row, status: 'invalid', errors: [{ field: 'stem', message: 'no existing question has this stem, so there is nothing to update' }] });
+        // Worded almost like a question here: a typo, or a stem edited on the server, so an error.
+        // Like nothing here: the question belongs to a bank this database was never loaded from
+        // (a fresh install or a rehearsal; importing the master bank brings the revised text), so
+        // the row is skipped instead of failing the batch at every start-up.
+        liveShapes ??= (await store.bankStems()).map((q) => ({ label: String(q.publicCode), shape: stemShape(q.stem) }));
+        const shape = stemShape(String(r.doc.stem));
+        const near = liveShapes.find((q) => nearDuplicate(shape, q.shape));
+        if (near) report.push({ row: r.row, status: 'invalid', errors: [{ field: 'stem', message: 'no existing question has this stem, so there is nothing to update' }, { field: 'stem', message: `worded almost like ${near.label}` }] });
+        else report.push({ row: r.row, status: 'skipped', errors: [{ field: 'stem', message: 'no question in this database has this or a similar stem' }] });
         continue;
       }
       if (inBank.has(norm)) {

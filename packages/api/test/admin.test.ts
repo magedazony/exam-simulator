@@ -885,7 +885,7 @@ describe('staff tools', { skip: configured ? false : 'PGDATABASE is not set; see
   // (here a task code the blueprint does not have), so the row never went live and the
   // reason only reached the access log; fixing the file changed nothing.
   it('does not record a daily batch with a rejected row as loaded, and imports the fixed file at the next start-up', async () => {
-    const { mkdtempSync, writeFileSync } = await import('node:fs');
+    const { mkdtempSync, writeFileSync, unlinkSync } = await import('node:fs');
     const { tmpdir } = await import('node:os');
     const { readXlsxSheets } = await import('../src/xlsx.ts');
     const { writeXlsx } = await import('../src/xlsx-write.ts');
@@ -946,6 +946,27 @@ describe('staff tools', { skip: configured ? false : 'PGDATABASE is not set; see
     assert.equal(store.query(`SELECT count(*) FROM question_versions WHERE stem = '${typo.replace(/'/g, "''")}';`), '0');
     assert.equal(store.query(`SELECT count(*) FROM daily_batch_loads WHERE file = '2026-12-24-revise.xlsx';`), '0');
     assert.match(errors.at(-1)!, /daily batch 2026-12-24-revise\.xlsx not complete.*nothing to update/);
+    unlinkSync(dir + '2026-12-24-revise.xlsx');
+
+    // Until 25 December 2026 a -revise row could also move the answer key of a live question
+    // (a wrong letter in the correct column went live as the new key). The rebalancing rows must
+    // keep the key, so such a row is now rejected and the live question keeps its version.
+    const keyCol = grid[0]!.indexOf('correct');
+    const oldKey = String(grid[3]![keyCol]).trim();
+    const moved = [...grid[3]!];
+    moved[keyCol] = oldKey === 'A' ? 'B' : 'A';
+    writeFileSync(dir + '2026-12-25-revise.xlsx', writeXlsx([{ name: 'Questions', rows: [grid[0]!, moved] }]));
+    const versions = store.query(`SELECT count(*) FROM question_versions WHERE stem = '${stem.replace(/'/g, "''")}';`);
+    const keyed = (await boot().startDailyLoad()) as Json[];
+    assert.equal(keyed[0]!.loaded, false, JSON.stringify(keyed[0]!.summary));
+    assert.equal((keyed[0]!.summary as Json).invalid, 1);
+    assert.equal((keyed[0]!.summary as Json).updated, 0);
+    assert.equal(store.query(`SELECT count(*) FROM question_versions WHERE stem = '${stem.replace(/'/g, "''")}';`), versions);
+    assert.match(errors.at(-1)!, /daily batch 2026-12-25-revise\.xlsx not complete.*correct differs from the answer key/);
+    // The same row with the key kept is accepted.
+    writeFileSync(dir + '2026-12-25-revise.xlsx', writeXlsx([{ name: 'Questions', rows: [grid[0]!, grid[3]!] }]));
+    const kept = (await boot().startDailyLoad()) as Json[];
+    assert.equal(kept[0]!.loaded, true, JSON.stringify(kept[0]!.summary));
   });
 
   it('lets administrators reset passwords, disable, end access and delete accounts, but not their own', async () => {

@@ -450,6 +450,16 @@ export class ApiStore extends PsqlStore {
     return out === '' ? null : out;
   }
 
+  /** Which options are correct, in option order, in the published version of the question with this stem (null if none is published). */
+  async publishedKeyByStem(norms: string[]): Promise<boolean[] | null> {
+    return await this.one<boolean[]>(
+      `SELECT json_agg(o.is_correct ORDER BY o.ordinal) FROM options o
+       WHERE o.question_version_id = (SELECT v.id FROM question_versions v
+         WHERE v.question_id = find_question_by_stem(${lit.json(norms)}) AND v.workflow_state = 'published'
+         ORDER BY v.version_no DESC LIMIT 1);`,
+    );
+  }
+
   async updateQuestionByStem(actorId: string, blueprintId: string, norms: string[], doc: Record<string, unknown>): Promise<{ action: string; versionId: string | null }> {
     return await this.admin(async () =>
       (await this.one<{ action: string; versionId: string | null }>(

@@ -187,6 +187,8 @@ export const AR_MESSAGES: Record<string, string> = {
   'must hold 1 to 500 rows': 'يجب أن يحتوي على 1 إلى 500 صف',
   'the same stem already exists in the bank': 'نص السؤال نفسه موجود في البنك بالفعل',
   'no existing question has this stem, so there is nothing to update': 'لا يوجد سؤال بهذا النص، فلا شيء يُحدَّث',
+  'no question in this database has this or a similar stem': 'لا يوجد في قاعدة البيانات هذه سؤال بهذا النص أو بنص قريب منه',
+  'differs from the answer key of the published question; a revise file may not change the key or the number of options': 'يختلف عن مفتاح الإجابة في السؤال المنشور؛ لا يجوز لملف المراجعة تغيير المفتاح أو عدد الخيارات',
   'is not a workflow state': 'ليست مرحلة من مراحل سير العمل',
   'confirm that you reviewed these questions': 'أكّد أنك راجعت هذه الأسئلة',
   'confirm that these questions are original': 'أكّد أن هذه الأسئلة أصلية',
