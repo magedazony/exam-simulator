@@ -155,6 +155,7 @@ export class ApiStore extends PsqlStore {
       `SELECT jsonb_build_object('id', u.id, 'email', u.email, 'displayName', u.display_name,
          'countryCode', u.country_code, 'language', u.language, 'explanationLanguage', u.explanation_language,
          'examTargetDate', u.exam_target_date, 'weeklyStudyHours', u.weekly_study_hours,
+         'emailVerified', u.email_verified_at IS NOT NULL,
          'roles', coalesce((SELECT jsonb_agg(r.code) FROM user_roles ur JOIN roles r ON r.id = ur.role_id
                             WHERE ur.user_id = u.id), '[]'::jsonb))
        FROM users u WHERE u.id = ${lit.uuid(userId)} AND u.status = 'active';`,

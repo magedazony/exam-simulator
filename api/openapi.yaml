@@ -1226,6 +1226,16 @@ paths:
         - { name: lessonId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '204': { description: Removed }
+  /me/verify-email/resend:
+    post:
+      tags: [account]
+      operationId: resendVerification
+      summary: Email a new confirmation link to a signed-in account that is not confirmed yet
+      responses:
+        '202': { description: A new link was sent }
+        '204': { description: The email is already confirmed; nothing was sent }
+        '401': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
   /me/password:
     post:
       tags: [account]
@@ -1931,6 +1941,7 @@ components:
         explanationLanguage: { $ref: '#/components/schemas/Language' }
         examTargetDate: { type: [string, 'null'], format: date }
         weeklyStudyHours: { type: [integer, 'null'], minimum: 0, maximum: 100 }
+        emailVerified: { type: boolean, readOnly: true }
         roles:
           type: array
           items: { type: string }
