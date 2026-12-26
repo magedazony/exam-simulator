@@ -181,6 +181,7 @@ const T = {
     answered: "Questions answered", accuracy: "Accuracy", mocksDone: "Mock exams", streak: "Day streak", weakest: "Weakest domain", strongest: "Strongest domain", recent: "Recent mock scores",
     pTitle: "Practice", pIntro: "Answer one question at a time. The explanation appears after each answer.", mode: "Mode", modes: { quick: "Quick: mixed questions", focused: "Focused: choose domains and approaches", weak_areas: "My weak areas", incorrect_only: "Questions I got wrong", timed: "Timed (80 seconds a question)", adaptive: "Adaptive: targets your weak tasks at the right difficulty" },
     domains: "Domains", approaches: "Approaches", count: "Number of questions", any: "Any", startPractice: "Start practice", noMatch: "No questions match these choices. Choose fewer filters.",
+    cellLabel: (n, done, flag) => "Question " + n + ", " + (done ? "answered" : "unanswered") + (flag ? ", flagged" : ""),
     ofq: (a, b) => "Question " + a + " of " + b, choose: (n) => "Choose " + n, doOrder: "Put the items in the right order (use the arrows).", doMatch: "Match each item on the left with one on the right.", doNumber: "Type the number.", doHotspot: "Click the right place in the table.", pick: "— choose —", yourAnswer: "Your answer", rightAnswer: "Correct answer", up: "Move up", down: "Move down", movedTo: (a, b) => "Now at position " + a + " of " + b, check: "Check answer", next: "Next question", finish: "See summary", correct: "Correct", incorrect: "Not correct",
     why: "Why", mindset: "Mindset", concept: "Key concept", task: "Task", report: "Report a problem with this question", reportReason: "What is wrong?", reasons: { wrong_answer: "The answer is wrong", ambiguous: "More than one answer fits", typo: "Typo or wording", outdated: "Out of date", other: "Something else" }, send: "Send", reported: "Thank you. Our content team will review it.",
     summary: "Session summary", again: "Practise again", timeLeft: "Time left",
@@ -213,6 +214,7 @@ const T = {
     answered: "أسئلة تمت الإجابة عنها", accuracy: "الدقة", mocksDone: "اختبارات تجريبية", streak: "أيام متتالية", weakest: "أضعف مجال", strongest: "أقوى مجال", recent: "آخر نتائج الاختبارات",
     pTitle: "تدريب", pIntro: "أجب عن سؤال واحد في كل مرة. يظهر الشرح بعد كل إجابة.", mode: "النوع", modes: { quick: "سريع: أسئلة متنوعة", focused: "مركّز: اختر المجالات والمناهج", weak_areas: "نقاط ضعفي", incorrect_only: "الأسئلة التي أخطأت فيها", timed: "بوقت محدد (80 ثانية للسؤال)", adaptive: "تكيّفي: يركّز على نقاط ضعفك بالصعوبة المناسبة" },
     domains: "المجالات", approaches: "المناهج", count: "عدد الأسئلة", any: "الكل", startPractice: "ابدأ التدريب", noMatch: "لا توجد أسئلة بهذه الاختيارات. قلّل عوامل التصفية.",
+    cellLabel: (n, done, flag) => "السؤال " + n + "، " + (done ? "تمت الإجابة" : "بدون إجابة") + (flag ? "، عليه علامة" : ""),
     ofq: (a, b) => "السؤال " + a + " من " + b, choose: (n) => "اختر " + n, doOrder: "رتّب العناصر بالترتيب الصحيح (استخدم الأسهم).", doMatch: "طابق كل عنصر على اليمين مع عنصر واحد من القائمة.", doNumber: "اكتب الرقم.", doHotspot: "انقر على المكان الصحيح في الجدول.", pick: "— اختر —", yourAnswer: "إجابتك", rightAnswer: "الإجابة الصحيحة", up: "لأعلى", down: "لأسفل", movedTo: (a, b) => "الآن في الموضع " + a + " من " + b, check: "تحقق من الإجابة", next: "السؤال التالي", finish: "عرض الملخص", correct: "إجابة صحيحة", incorrect: "إجابة غير صحيحة",
     why: "لماذا", mindset: "طريقة التفكير", concept: "المفهوم الأساسي", task: "المهمة", report: "أبلغ عن مشكلة في هذا السؤال", reportReason: "ما المشكلة؟", reasons: { wrong_answer: "الإجابة خاطئة", ambiguous: "أكثر من إجابة مناسبة", typo: "خطأ في الكتابة أو الصياغة", outdated: "معلومة قديمة", other: "شيء آخر" }, send: "إرسال", reported: "شكراً لك. سيراجعه فريق المحتوى.",
     summary: "ملخص الجلسة", again: "تدرّب مرة أخرى", timeLeft: "الوقت المتبقي",
@@ -946,7 +948,7 @@ async function examView() {
 }
 function gridHtml(qs) {
   const ex = S.exam;
-  return `<div class="grid">${qs.map((q, i) => `<button class="cell${(ex.answers[q.ordinal] || []).length ? " done" : ""}${ex.flags.has(q.ordinal) ? " flag" : ""}${i === ex.i ? " current" : ""}" data-go="${i}" aria-label="${q.ordinal}">${q.ordinal}</button>`).join("")}</div>`;
+  return `<div class="grid">${qs.map((q, i) => `<button class="cell${(ex.answers[q.ordinal] || []).length ? " done" : ""}${ex.flags.has(q.ordinal) ? " flag" : ""}${i === ex.i ? " current" : ""}" data-go="${i}" aria-label="${esc(t("cellLabel", q.ordinal, (ex.answers[q.ordinal] || []).length > 0, ex.flags.has(q.ordinal)))}"${i === ex.i ? ' aria-current="true"' : ""}>${q.ordinal}</button>`).join("")}</div>`;
 }
 function bindGrid() { document.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => { S.exam.i = Number(b.dataset.go); S.exam.mode = "question"; render(); })); }
 function startClock() {
