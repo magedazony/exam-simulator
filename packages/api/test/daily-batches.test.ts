@@ -27,6 +27,17 @@ describe('daily question batches', () => {
 
   it('has at least one batch file', () => assert.ok(files.length > 0, 'content/daily is empty'));
 
+  // The journey test fails if a question served before answering contains "explanation",
+  // "rationale" or "isCorrect" (its guard against leaking the key). On 26 December 2026 an
+  // option reading "Accept the customs explanation…" made that test fail at random.
+  it('no text a candidate sees before answering uses the words the key-leak guard looks for', () => {
+    const leak = /isCorrect|rationale|explanation/i;
+    for (const d of bank) {
+      const seen = [d.stem, d.stemAr, ...d.options.flatMap((o: Json) => [o.text, o.textAr, o.match, o.matchAr])];
+      for (const s of seen) assert.ok(!leak.test(String(s ?? '')), `"${String(d.stem).slice(0, 60)}": "${String(s).slice(0, 80)}"`);
+    }
+  });
+
   for (const file of files) {
     it(`${file}: complete bilingual drafts, valid keys, hard enough, and in the master bank`, () => {
       const rows = gridToDrafts(readXlsxSheets(readFileSync(dir + file))[0]!.rows);
