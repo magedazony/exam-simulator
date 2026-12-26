@@ -281,7 +281,13 @@ describe('HTTP API', { skip: configured ? false : 'PGDATABASE is not set; see sc
     };
     const who = { email: 'grace@example.test', password: 'grace period pass 2026' };
     assert.equal((await post('/auth/register', { ...who, acceptTerms: true })).status, 201);
-    assert.equal((await post('/auth/login', who)).status, 200);
+    const signed = await post('/auth/login', who);
+    assert.equal(signed.status, 200);
+    const tok = signed.body.accessToken as string;
+    const me = await (await fetch(`${url}/me`, { headers: { authorization: `Bearer ${tok}` } })).json() as Record<string, unknown>;
+    assert.equal(me.emailVerified, false);
+    const resend = await fetch(`${url}/me/verify-email/resend`, { method: 'POST', headers: { authorization: `Bearer ${tok}` } });
+    assert.equal(resend.status, 202);
     t += 25 * 3_600_000;
     const late = await post('/auth/login', who);
     assert.equal(late.status, 401);

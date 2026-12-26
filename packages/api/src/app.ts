@@ -387,6 +387,16 @@ export function createApp(deps: AppDeps): ((req: IncomingMessage, res: ServerRes
     return { status: 204 };
   }, { auth: false, limited: true });
 
+  // A new confirmation link for a signed-in account that is not confirmed yet.
+  add('POST', '/me/verify-email/resend', async (c) => {
+    const me = await store.profile(c.claims.sub);
+    if (!me || me.emailVerified === true) return { status: 204 };
+    const token = newOpaqueToken();
+    await store.saveEmailToken(c.claims.sub, 'verify', hashToken(token), iso(deps.now() + 86_400_000));
+    sendMail({ to: String(me.email), purpose: 'verify', token, language: me.language === 'ar' ? 'ar' : 'en' });
+    return { status: 202 };
+  }, { limited: true });
+
   // Change the password while signed in. Other sessions are signed out; the
   // response carries new tokens for this device.
   add('POST', '/me/password', async (c) => {
