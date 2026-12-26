@@ -358,7 +358,12 @@ describe('candidate app in a browser', { skip: configured ? false : 'PGDATABASE 
       await page.waitForSelector('text=Review this section');
     };
     await page.click('#navb');
-    assert.equal(await page.$eval('.cell[aria-label="1"]', (el: Element) => el.className), 'cell done flag current');
+    assert.equal(await page.$eval('.cell[data-go="0"]', (el: Element) => el.className), 'cell done flag current');
+    // Screen readers hear each cell's state, not just its number (before 26 December 2026 the label was only "1").
+    assert.equal(await page.getAttribute('.cell[data-go="0"]', 'aria-label'), 'Question 1, answered, flagged');
+    assert.equal(await page.getAttribute('.cell[data-go="0"]', 'aria-current'), 'true');
+    assert.equal(await page.getAttribute('.cell[data-go="1"]', 'aria-label'), 'Question 2, unanswered');
+    assert.equal(await page.getAttribute('.cell[data-go="1"]', 'aria-current'), null);
     await page.click('#back');
     await toLastAndReview(20);
     assert.equal(await page.textContent('.tiles .card:first-child .big'), '19');
