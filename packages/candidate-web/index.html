@@ -316,7 +316,7 @@ document.addEventListener("click", async (e) => {
     // Dropdown entries and screen-reader labels cannot hold both languages, so swap them too.
     const k = S.qlang === "ar" ? "Ar" : "En";
     document.querySelectorAll(".qwrap [data-aria-en]").forEach((el) => { el.setAttribute("aria-label", el.dataset["aria" + k]); });
-    document.querySelectorAll(".qwrap [data-text-en]").forEach((el) => { el.textContent = el.dataset["text" + k]; });
+    document.querySelectorAll(".qwrap [data-text-en]").forEach((el) => { el.textContent = el.dataset["text" + k]; el.lang = S.qlang; });
     return;
   }
   if (act === "theme") { const r = document.documentElement; r.dataset.theme = getComputedStyle(r).colorScheme.includes("dark") ? "light" : "dark"; render(); }
@@ -327,14 +327,17 @@ document.addEventListener("click", async (e) => {
 // Both are in the page; the wrapper's data-ql decides which one shows, so the
 // toggle never re-renders or loses the candidate's selection.
 const qLang = () => S.qlang || S.lang;
+// Each version carries its own lang so a screen reader reads it with the right voice and
+// pronunciation, whatever the interface language (WCAG 3.1.2, language of parts).
+const textLang = (s) => (/[\u0600-\u06FF]/.test(String(s)) ? "ar" : "en");
 const bi = (en, ar, cls = "") => ar
-  ? `<span class="ql-en${cls}" dir="ltr">${esc(en)}</span><span class="ql-ar${cls}" dir="rtl">${esc(ar)}</span>`
-  : `<span class="${cls.trim()}" dir="auto">${esc(en)}</span>`;
+  ? `<span class="ql-en${cls}" lang="en" dir="ltr">${esc(en)}</span><span class="ql-ar${cls}" lang="ar" dir="rtl">${esc(ar)}</span>`
+  : `<span class="${cls.trim()}" lang="${textLang(en)}" dir="auto">${esc(en)}</span>`;
 /** For text that cannot hold both languages (aria-label, <option>): both versions as data attributes for the toggle. */
-const swap = (attr, en, ar) => ar ? ` data-${attr}-en="${esc(en)}" data-${attr}-ar="${esc(ar)}"` : "";
+const swap = (attr, en, ar) => ar ? ` data-${attr}-en="${esc(en)}" data-${attr}-ar="${esc(ar)}"${attr === "text" ? ` lang="${qLang() === "ar" ? "ar" : "en"}"` : ""}` : "";
 function qlangToggle(hasAr) {
   if (!hasAr) return `<div class="row ql-bar"><span class="muted" style="font-size:13px">${S.lang === "ar" ? "السؤال ده لسه مالوش ترجمة عربي" : "No Arabic translation for this question yet"}</span></div>`;
-  return `<div class="row ql-bar"><button type="button" class="small" data-act="qlang"><span class="ql-en">عرض بالعربي</span><span class="ql-ar">Show in English</span></button></div>`;
+  return `<div class="row ql-bar"><button type="button" class="small" data-act="qlang"><span class="ql-en" lang="ar" dir="rtl">عرض بالعربي</span><span class="ql-ar" lang="en" dir="ltr">Show in English</span></button></div>`;
 }
 function questionHtml(q, selected, reveal, feedback) {
   const hasAr = Boolean(q.stemAr);

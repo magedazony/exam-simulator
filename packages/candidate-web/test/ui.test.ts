@@ -201,6 +201,13 @@ describe('candidate app in a browser', { skip: configured ? false : 'PGDATABASE 
     assert.match(shown.html, /First[\s\S]*Second[\s\S]*Third/);
     await cleanup();
 
+    // A question with no translation is still marked as English when the interface is Arabic.
+    await page.evaluate('S.lang = "ar"');
+    await run({ ...base, type: 'single', selectCount: 1, options: [{ id: 'a', text: 'Yes' }, { id: 'b', text: 'No' }] }, []);
+    assert.equal(await page.$eval('#qtest .stem span', (el: Element) => el.getAttribute('lang')), 'en');
+    await page.evaluate('S.lang = "en"');
+    await cleanup();
+
     const match = { ...base, type: 'matching', selectCount: 2, options: [{ id: 'L1', text: 'Review' }, { id: 'L2', text: 'Retro' }], targets: [{ id: 'x2', text: 'Improve the process' }, { id: 'x1', text: 'Inspect the increment' }] };
     await run(match, []);
     await page.selectOption('#qtest select[data-left="L1"]', 'x1');
@@ -220,17 +227,26 @@ describe('candidate app in a browser', { skip: configured ? false : 'PGDATABASE 
     await run(matchAr, []);
     const firstTarget = () => page.$eval('#qtest select[data-left="L1"] option[value="x2"]', (el: Element) => el.textContent);
     const selectLabel = () => page.$eval('#qtest select[data-left="L1"]', (el: Element) => el.getAttribute('aria-label'));
+    const targetLang = () => page.$eval('#qtest select[data-left="L1"] option[value="x2"]', (el: Element) => el.getAttribute('lang'));
     assert.equal(await firstTarget(), 'Improve the process');
+    assert.equal(await targetLang(), 'en');
     await page.click('#qtest [data-act=qlang]');
     assert.equal(await firstTarget(), 'تحسين العملية');
+    assert.equal(await targetLang(), 'ar', 'a swapped dropdown entry is marked as Arabic');
     assert.equal(await selectLabel(), 'المراجعة');
     await page.click('#qtest [data-act=qlang]');
     assert.equal(await firstTarget(), 'Improve the process');
+    assert.equal(await targetLang(), 'en');
     assert.equal(await selectLabel(), 'Review');
+    // Screen readers choose voice and pronunciation from lang: each language version of the
+    // text, and each label of the toggle button, says which language it is in. Before,
+    // Arabic text inside an English page (or English text in the Arabic interface) had none.
+    const langs = await page.$$eval('#qtest .stem span, #qtest [data-act=qlang] span', (els: Element[]) => els.map((e) => `${e.textContent}|${e.getAttribute('lang')}`));
+    assert.deepEqual(langs, ['عرض بالعربي|ar', 'Show in English|en', 'A test question stem for the new types.|en', 'سؤال تجريبي للأنواع الجديدة.|ar']);
     await cleanup();
     // In review, "your answer" is shown in both languages like the rest, not only in the interface language.
     const mra = await run(matchAr, ['L1:x2', 'L2:x1'], true, { correct: false, correctAnswer: ['L1:x1', 'L2:x2'], explanation: { options: [] } });
-    assert.match(mra.html, /Improve the process<\/span><span class="ql-ar" dir="rtl">تحسين العملية<\/span>\)/);
+    assert.match(mra.html, /Improve the process<\/span><span class="ql-ar" lang="ar" dir="rtl">تحسين العملية<\/span>\)/);
     await cleanup();
     const ordAr = { ...base, stemAr: 'سؤال تجريبي.', type: 'ordering', selectCount: 2, options: [{ id: 'a', text: 'First', textAr: 'الأول' }, { id: 'b', text: 'Second', textAr: 'الثاني' }] };
     await run(ordAr, []);
