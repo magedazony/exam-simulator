@@ -61,7 +61,7 @@ const draft = (over: Json = {}): Json => ({
   options: [
     { text: 'Decide the design approach', isCorrect: false, rationale: 'Takes the decision from the team.' },
     { text: 'Facilitate a discussion so the team can agree', isCorrect: true, rationale: 'Helps the team resolve it.' },
-    { text: 'Escalate to the functional manager', isCorrect: false, rationale: 'Too early to escalate.' },
+    { text: 'Escalate the disagreement to the functional manager', isCorrect: false, rationale: 'Too early to escalate.' },
     { text: 'Ask the product owner to decide', isCorrect: false, rationale: 'Design is not the product owner decision.' },
   ],
   explanation: { whyCorrect: 'The team owns how work is done; the project manager facilitates.', mindset: 'Facilitate first.' },
@@ -377,7 +377,7 @@ describe('staff tools', { skip: configured ? false : 'PGDATABASE is not set; see
 
     const dry = await call('POST', '/admin/imports', tk('author'), { rows });
     assert.equal(dry.status, 200);
-    assert.deepEqual(dry.body.summary, { rows: 5, similar: 0, valid: 2, invalid: 1, duplicates: 2, update: 0, skipped: 0, updated: 0, committed: 0, published: 0, publishFailed: 0 });
+    assert.deepEqual(dry.body.summary, { rows: 5, similar: 0, longestKey: 0, valid: 2, invalid: 1, duplicates: 2, update: 0, skipped: 0, updated: 0, committed: 0, published: 0, publishFailed: 0 });
     assert.deepEqual(dry.body.rows.map((r: Json) => r.status), ['valid', 'invalid', 'duplicate', 'duplicate', 'valid']);
     assert.equal(dry.body.rows[1].errors[0].field, 'taskCode');
     assert.match(dry.body.rows[3].errors[0].message, /row 1/);
@@ -411,6 +411,29 @@ describe('staff tools', { skip: configured ? false : 'PGDATABASE is not set; see
     assert.equal(dry.body.summary.similar, 1, JSON.stringify(dry.body.rows));
     assert.match(dry.body.rows[1].errors[0].message, /warning: worded almost like row 1/);
     assert.deepEqual(dry.body.rows[2].errors, []);
+  });
+
+  // On 23 December 2026 a student noticed that the correct option was usually the longest one.
+  // The import check now warns about such single-answer rows so staff can balance them first.
+  it('warns when the correct option of a single-answer row is clearly the longest', async () => {
+    const opts = (key: string) => [
+      { text: 'Decide the design approach yourself', isCorrect: false, rationale: 'Takes the decision from the team.' },
+      { text: key, isCorrect: true, rationale: 'Helps the team resolve it.' },
+      { text: 'Escalate to the functional manager', isCorrect: false, rationale: 'Too early to escalate.' },
+      { text: 'Ask the product owner to decide', isCorrect: false, rationale: 'Design is not the product owner decision.' },
+    ];
+    const long = 'Facilitate a discussion in which both developers present their options and the team agrees';
+    const rows = [
+      draft({ stem: 'A design disagreement question whose correct option gives itself away by its length alone.', options: opts(long) }),
+      draft({ stem: 'A design disagreement question in which every option has about the same length as the others.', options: opts('Facilitate a talk so the team agrees') }),
+      draft({ type: 'multiple', stem: 'A multiple-response question about facilitation that this length warning does not check at all.', options: opts(long).map((o, i) => ({ ...o, isCorrect: i < 2 })) }),
+    ];
+    const dry = await call('POST', '/admin/imports', tk('author'), { rows });
+    assert.equal(dry.status, 200);
+    assert.deepEqual(dry.body.rows.map((r: Json) => r.status), ['valid', 'valid', 'valid'], JSON.stringify(dry.body.rows));
+    assert.equal(dry.body.summary.longestKey, 1, JSON.stringify(dry.body.rows));
+    assert.match(dry.body.rows[0].errors.at(-1).message, /^warning: the correct option is clearly the longest \(\d+ characters/);
+    for (const r of dry.body.rows.slice(1)) assert.ok(!r.errors.some((e: Json) => /longest/.test(e.message)), JSON.stringify(r));
   });
 
   it('adds Arabic to questions that already exist when the import is told to update them', async () => {

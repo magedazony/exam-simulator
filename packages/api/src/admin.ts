@@ -598,6 +598,24 @@ export function adminRoutes({ store, blueprintCode, exhibitUrl, now, trialDays =
       }
     }
 
+    // Students noticed (23 December 2026) that the correct option was usually the longest, so they
+    // could guess without reading. A warning only: a single-answer row whose correct option is 20%
+    // longer than every other option is flagged so staff can balance it before it goes live.
+    let longestKey = 0;
+    for (const [i, r] of report.entries()) {
+      const doc = checked[i]!.doc;
+      if ((r.status !== 'valid' && r.status !== 'update') || !doc || doc.type !== 'single') continue;
+      const opts = doc.options as Array<{ text: string; isCorrect: boolean }>;
+      const key = opts.find((o) => o.isCorrect);
+      const others = opts.filter((o) => !o.isCorrect).map((o) => String(o.text).trim().length);
+      if (!key || others.length === 0) continue;
+      const len = String(key.text).trim().length;
+      if (len >= 1.2 * Math.max(...others)) {
+        r.errors.push({ field: 'options', message: `warning: the correct option is clearly the longest (${len} characters, the longest other has ${Math.max(...others)}), so it can be guessed without reading` });
+        longestKey++;
+      }
+    }
+
     const committed: Array<{ row: number; versionId: string; publicCode: unknown }> = [];
     let updated = 0;
     const toPublish: string[] = [];
@@ -636,7 +654,7 @@ export function adminRoutes({ store, blueprintCode, exhibitUrl, now, trialDays =
     return {
       status: 200,
       body: {
-        summary: { rows: rows.length, similar, valid: count('valid'), invalid: count('invalid'), duplicates: count('duplicate'), update: count('update'), skipped: count('skipped'), updated, committed: committed.length, published: published ? published.published.length : 0, publishFailed: published ? published.failed.length : 0 },
+        summary: { rows: rows.length, similar, longestKey, valid: count('valid'), invalid: count('invalid'), duplicates: count('duplicate'), update: count('update'), skipped: count('skipped'), updated, committed: committed.length, published: published ? published.published.length : 0, publishFailed: published ? published.failed.length : 0 },
         rows: report,
         committed,
         publishFailed: published ? published.failed : [],
