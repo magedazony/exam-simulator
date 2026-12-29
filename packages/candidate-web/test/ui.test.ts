@@ -201,6 +201,32 @@ describe('candidate app in a browser', { skip: configured ? false : 'PGDATABASE 
     assert.match(shown.html, /First[\s\S]*Second[\s\S]*Third/);
     await cleanup();
 
+    // Multiple response: a click past the limit used to do nothing, silently; it now says why.
+    const multi = { ...base, type: 'multiple', selectCount: 2, options: [{ id: 'a', text: 'One' }, { id: 'b', text: 'Two' }, { id: 'c', text: 'Three' }, { id: 'd', text: 'Four' }] };
+    await run(multi, []);
+    assert.equal(await page.$eval('#qtest [role=group]', (el: Element) => el.getAttribute('aria-describedby')), 'choose-note');
+    await page.click('#qtest button[data-opt="a"]');
+    await page.click('#qtest button[data-opt="b"]');
+    assert.equal((await page.textContent('#qtest #choose-live'))?.trim(), '');
+    await page.click('#qtest button[data-opt="c"]');
+    assert.equal(await page.getAttribute('#qtest button[data-opt="c"]', 'aria-checked'), 'false', 'a third choice is not selected');
+    assert.equal(await page.getAttribute('#qtest #choose-live', 'role'), 'status');
+    assert.equal(await page.textContent('#qtest #choose-live'), 'You can choose only 2. Clear one of your choices to pick another.');
+    await page.click('#qtest button[data-opt="a"]'); // clearing a choice clears the message
+    assert.equal((await page.textContent('#qtest #choose-live'))?.trim(), '');
+    await page.click('#qtest button[data-opt="c"]');
+    assert.equal(await page.getAttribute('#qtest button[data-opt="c"]', 'aria-checked'), 'true');
+    await cleanup();
+    await page.evaluate('S.lang = "ar"');
+    await run(multi, ['a', 'b']);
+    await page.click('#qtest button[data-opt="d"]');
+    assert.equal(await page.textContent('#qtest #choose-live'), 'يمكنك اختيار 2 فقط. ألغِ أحد اختياراتك لتختار غيره.');
+    await page.evaluate('S.lang = "en"');
+    await cleanup();
+    const multiShown = await run(multi, ['a', 'b'], true, { correct: true, correctAnswer: ['a', 'b'], explanation: { options: [] } });
+    assert.doesNotMatch(multiShown.html, /choose-live/, 'no message area once the answer is shown');
+    await cleanup();
+
     // A question with no translation is still marked as English when the interface is Arabic.
     await page.evaluate('S.lang = "ar"');
     await run({ ...base, type: 'single', selectCount: 1, options: [{ id: 'a', text: 'Yes' }, { id: 'b', text: 'No' }] }, []);
