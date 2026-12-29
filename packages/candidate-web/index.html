@@ -80,6 +80,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 button:disabled { opacity: .5; cursor: not-allowed; }
 .card > .btn { align-self: flex-start; }
 .note { font-size: 13.5px; color: var(--muted); border-inline-start: 3px solid var(--warn); padding-inline-start: 10px; }
+.note:empty { border: 0; padding: 0; margin: 0; }
 /* Question content is written in English and always reads left to right. */
 .content { direction: ltr; text-align: left; }
 .stem { white-space: pre-wrap; }
@@ -182,7 +183,7 @@ const T = {
     pTitle: "Practice", pIntro: "Answer one question at a time. The explanation appears after each answer.", mode: "Mode", modes: { quick: "Quick: mixed questions", focused: "Focused: choose domains and approaches", weak_areas: "My weak areas", incorrect_only: "Questions I got wrong", timed: "Timed (80 seconds a question)", adaptive: "Adaptive: targets your weak tasks at the right difficulty" },
     domains: "Domains", approaches: "Approaches", count: "Number of questions", any: "Any", startPractice: "Start practice", noMatch: "No questions match these choices. Choose fewer filters.",
     cellLabel: (n, done, flag) => "Question " + n + ", " + (done ? "answered" : "unanswered") + (flag ? ", flagged" : ""),
-    ofq: (a, b) => "Question " + a + " of " + b, choose: (n) => "Choose " + n, doOrder: "Put the items in the right order (use the arrows).", doMatch: "Match each item on the left with one on the right.", doNumber: "Type the number.", doHotspot: "Click the right place in the table.", pick: "— choose —", yourAnswer: "Your answer", rightAnswer: "Correct answer", up: "Move up", down: "Move down", movedTo: (a, b) => "Now at position " + a + " of " + b, check: "Check answer", next: "Next question", finish: "See summary", correct: "Correct", incorrect: "Not correct",
+    ofq: (a, b) => "Question " + a + " of " + b, choose: (n) => "Choose " + n, chooseMax: (n) => "You can choose only " + n + ". Clear one of your choices to pick another.", doOrder: "Put the items in the right order (use the arrows).", doMatch: "Match each item on the left with one on the right.", doNumber: "Type the number.", doHotspot: "Click the right place in the table.", pick: "— choose —", yourAnswer: "Your answer", rightAnswer: "Correct answer", up: "Move up", down: "Move down", movedTo: (a, b) => "Now at position " + a + " of " + b, check: "Check answer", next: "Next question", finish: "See summary", correct: "Correct", incorrect: "Not correct",
     why: "Why", mindset: "Mindset", concept: "Key concept", task: "Task", report: "Report a problem with this question", reportReason: "What is wrong?", reasons: { wrong_answer: "The answer is wrong", ambiguous: "More than one answer fits", typo: "Typo or wording", outdated: "Out of date", other: "Something else" }, send: "Send", reported: "Thank you. Our content team will review it.",
     summary: "Session summary", again: "Practise again", timeLeft: "Time left",
     mTitle: "Mock exam", mIntro: "180 questions in 240 minutes. The exam opens with case studies, and has two 10-minute breaks. When a section closes it cannot be opened again. The exam clock stops during a break.",
@@ -215,7 +216,7 @@ const T = {
     pTitle: "تدريب", pIntro: "أجب عن سؤال واحد في كل مرة. يظهر الشرح بعد كل إجابة.", mode: "النوع", modes: { quick: "سريع: أسئلة متنوعة", focused: "مركّز: اختر المجالات والمناهج", weak_areas: "نقاط ضعفي", incorrect_only: "الأسئلة التي أخطأت فيها", timed: "بوقت محدد (80 ثانية للسؤال)", adaptive: "تكيّفي: يركّز على نقاط ضعفك بالصعوبة المناسبة" },
     domains: "المجالات", approaches: "المناهج", count: "عدد الأسئلة", any: "الكل", startPractice: "ابدأ التدريب", noMatch: "لا توجد أسئلة بهذه الاختيارات. قلّل عوامل التصفية.",
     cellLabel: (n, done, flag) => "السؤال " + n + "، " + (done ? "تمت الإجابة" : "بدون إجابة") + (flag ? "، عليه علامة" : ""),
-    ofq: (a, b) => "السؤال " + a + " من " + b, choose: (n) => "اختر " + n, doOrder: "رتّب العناصر بالترتيب الصحيح (استخدم الأسهم).", doMatch: "طابق كل عنصر على اليمين مع عنصر واحد من القائمة.", doNumber: "اكتب الرقم.", doHotspot: "انقر على المكان الصحيح في الجدول.", pick: "— اختر —", yourAnswer: "إجابتك", rightAnswer: "الإجابة الصحيحة", up: "لأعلى", down: "لأسفل", movedTo: (a, b) => "الآن في الموضع " + a + " من " + b, check: "تحقق من الإجابة", next: "السؤال التالي", finish: "عرض الملخص", correct: "إجابة صحيحة", incorrect: "إجابة غير صحيحة",
+    ofq: (a, b) => "السؤال " + a + " من " + b, choose: (n) => "اختر " + n, chooseMax: (n) => "يمكنك اختيار " + n + " فقط. ألغِ أحد اختياراتك لتختار غيره.", doOrder: "رتّب العناصر بالترتيب الصحيح (استخدم الأسهم).", doMatch: "طابق كل عنصر على اليمين مع عنصر واحد من القائمة.", doNumber: "اكتب الرقم.", doHotspot: "انقر على المكان الصحيح في الجدول.", pick: "— اختر —", yourAnswer: "إجابتك", rightAnswer: "الإجابة الصحيحة", up: "لأعلى", down: "لأسفل", movedTo: (a, b) => "الآن في الموضع " + a + " من " + b, check: "تحقق من الإجابة", next: "السؤال التالي", finish: "عرض الملخص", correct: "إجابة صحيحة", incorrect: "إجابة غير صحيحة",
     why: "لماذا", mindset: "طريقة التفكير", concept: "المفهوم الأساسي", task: "المهمة", report: "أبلغ عن مشكلة في هذا السؤال", reportReason: "ما المشكلة؟", reasons: { wrong_answer: "الإجابة خاطئة", ambiguous: "أكثر من إجابة مناسبة", typo: "خطأ في الكتابة أو الصياغة", outdated: "معلومة قديمة", other: "شيء آخر" }, send: "إرسال", reported: "شكراً لك. سيراجعه فريق المحتوى.",
     summary: "ملخص الجلسة", again: "تدرّب مرة أخرى", timeLeft: "الوقت المتبقي",
     mTitle: "اختبار تجريبي", mIntro: "180 سؤالاً في 240 دقيقة. يبدأ الاختبار بدراسات الحالة، وفيه استراحتان مدة كل منهما 10 دقائق. القسم المغلق لا يُعاد فتحه. تتوقف ساعة الاختبار أثناء الاستراحة.",
@@ -407,7 +408,7 @@ function questionHtml(q, selected, reveal, feedback) {
     const w = reveal && fb && (fb.rationale || fb.rationaleAr) ? `<span class="why">${mark}${bi(fb.rationale || fb.rationaleAr, fb.rationale ? fb.rationaleAr : "")}</span>` : "";
     return `<button class="opt${multi ? " multi" : ""}${cls}" role="${multi ? "checkbox" : "radio"}" aria-checked="${on}" data-opt="${esc(o.id)}"${reveal ? " disabled" : ""}><span class="mark">${"ABCDEF"[i]}</span><span>${bi(o.text, hasAr ? o.textAr : "")}${w}</span></button>`;
   }).join("");
-  return head + `${exhibits}${multi ? `<p class="muted">${t("choose", q.selectCount)}</p>` : ""}<div class="opts" role="${multi ? "group" : "radiogroup"}">${opts}</div></div>`;
+  return head + `${exhibits}${multi ? `<p class="muted" id="choose-note">${t("choose", q.selectCount)}</p>` : ""}<div class="opts" role="${multi ? "group" : "radiogroup"}"${multi ? ' aria-describedby="choose-note"' : ""}>${opts}</div>${multi && !reveal ? '<p class="note" id="choose-live" role="status" aria-live="polite"></p>' : ""}</div>`;
 }
 function exhibitHtml(e) {
   if (e.kind === "image") return `<div class="exhibit"><img src="${esc(e.url)}" alt="${esc(e.altText)}"></div>`;
@@ -835,6 +836,10 @@ function bindOptions(q, initial, onChange) {
     if (q.type === "single" || q.type === "hotspot") sel = [id];
     else if (sel.includes(id)) sel = sel.filter((x) => x !== id);
     else if (sel.length < q.selectCount) sel = [...sel, id];
+    // A click past the limit used to do nothing at all, so the candidate (and a screen reader) could not
+    // tell whether it had registered; now it says why the option was not selected.
+    const live = document.getElementById("choose-live");
+    if (live && q.type === "multiple") live.textContent = !sel.includes(id) && sel.length >= q.selectCount ? t("chooseMax", q.selectCount) : "";
     document.querySelectorAll(".opt[data-opt]").forEach((o) => o.setAttribute("aria-checked", String(sel.includes(o.dataset.opt))));
     onChange(sel);
   }));
