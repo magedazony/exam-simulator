@@ -1,0 +1,16 @@
+name: Diag
+on:
+  push:
+    branches: [diag/health-check]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for i in 1 2 3; do
+            curl -sS -m 90 -o /tmp/b -w "health %{http_code} %{time_total}s\n" https://exam-simulator-k925.onrender.com/api/v1/health; cat /tmp/b; echo
+            curl -sS -m 60 -o /dev/null -w "landing %{http_code}\n" https://exam-simulator-k925.onrender.com/
+            curl -sS -m 60 -o /dev/null -w "app %{http_code}\n" https://exam-simulator-k925.onrender.com/app
+            sleep 20
+          done
+          nslookup exam-simulator-k925.onrender.com || true
