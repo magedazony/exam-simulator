@@ -160,7 +160,7 @@ a.lesson.locked { opacity: .65; }
 </style>
 </head>
 <body>
-<div id="netbar" role="status" hidden></div><div id="app"></div>
+<div id="netbar" role="status" hidden></div><div id="timelive" class="sr-only" role="status" aria-live="polite"></div><div id="app"></div>
 <script>
 "use strict";
 // Candidate web client. Talks only to the same-origin API. Tokens are kept
@@ -185,7 +185,7 @@ const T = {
     cellLabel: (n, done, flag) => "Question " + n + ", " + (done ? "answered" : "unanswered") + (flag ? ", flagged" : ""),
     ofq: (a, b) => "Question " + a + " of " + b, choose: (n) => "Choose " + n, chooseMax: (n) => "You can choose only " + n + ". Clear one of your choices to pick another.", doOrder: "Put the items in the right order (use the arrows).", doMatch: "Match each item on the left with one on the right.", doNumber: "Type the number.", doHotspot: "Click the right place in the table.", pick: "— choose —", yourAnswer: "Your answer", rightAnswer: "Correct answer", up: "Move up", down: "Move down", movedTo: (a, b) => "Now at position " + a + " of " + b, check: "Check answer", next: "Next question", finish: "See summary", correct: "Correct", incorrect: "Not correct",
     why: "Why", mindset: "Mindset", concept: "Key concept", task: "Task", report: "Report a problem with this question", reportReason: "What is wrong?", reasons: { wrong_answer: "The answer is wrong", ambiguous: "More than one answer fits", typo: "Typo or wording", outdated: "Out of date", other: "Something else" }, send: "Send", reported: "Thank you. Our content team will review it.",
-    summary: "Session summary", again: "Practise again", timeLeft: "Time left",
+    summary: "Session summary", again: "Practise again", timeLeft: "Time left", warnTime: (m) => m === 1 ? "1 minute left in the exam." : `${m} minutes left in the exam.`,
     mTitle: "Mock exam", mIntro: "180 questions in 240 minutes. The exam opens with case studies, and has two 10-minute breaks. When a section closes it cannot be opened again. The exam clock stops during a break.",
     device: "For the best experience use a tablet or a computer.", begin: "Begin mock exam", resume: "Resume exam", history: "Your mock exams", started: "Started", score: "Score", status: { in_progress: "In progress", on_break: "On break", submitted: "Submitted", expired: "Time ran out" }, view: "View",
     secCase: "Case studies", secInd: "Questions", section: (n) => "Section " + n, scenario: "Scenario", prev: "Previous", flag: "Flag", navigator: "Navigator", reviewBtn: "Review section", clear: "Clear answer", saved: "Saved", savingNow: "Saving…", offline: "Connection lost. Your answers will be saved when it returns.",
@@ -218,7 +218,7 @@ const T = {
     cellLabel: (n, done, flag) => "السؤال " + n + "، " + (done ? "تمت الإجابة" : "بدون إجابة") + (flag ? "، عليه علامة" : ""),
     ofq: (a, b) => "السؤال " + a + " من " + b, choose: (n) => "اختر " + n, chooseMax: (n) => "يمكنك اختيار " + n + " فقط. ألغِ أحد اختياراتك لتختار غيره.", doOrder: "رتّب العناصر بالترتيب الصحيح (استخدم الأسهم).", doMatch: "طابق كل عنصر على اليمين مع عنصر واحد من القائمة.", doNumber: "اكتب الرقم.", doHotspot: "انقر على المكان الصحيح في الجدول.", pick: "— اختر —", yourAnswer: "إجابتك", rightAnswer: "الإجابة الصحيحة", up: "لأعلى", down: "لأسفل", movedTo: (a, b) => "الآن في الموضع " + a + " من " + b, check: "تحقق من الإجابة", next: "السؤال التالي", finish: "عرض الملخص", correct: "إجابة صحيحة", incorrect: "إجابة غير صحيحة",
     why: "لماذا", mindset: "طريقة التفكير", concept: "المفهوم الأساسي", task: "المهمة", report: "أبلغ عن مشكلة في هذا السؤال", reportReason: "ما المشكلة؟", reasons: { wrong_answer: "الإجابة خاطئة", ambiguous: "أكثر من إجابة مناسبة", typo: "خطأ في الكتابة أو الصياغة", outdated: "معلومة قديمة", other: "شيء آخر" }, send: "إرسال", reported: "شكراً لك. سيراجعه فريق المحتوى.",
-    summary: "ملخص الجلسة", again: "تدرّب مرة أخرى", timeLeft: "الوقت المتبقي",
+    summary: "ملخص الجلسة", again: "تدرّب مرة أخرى", timeLeft: "الوقت المتبقي", warnTime: (m) => m === 1 ? "بقيت دقيقة واحدة على انتهاء الامتحان." : m === 2 ? "بقيت دقيقتان على انتهاء الامتحان." : `بقيت ${m} دقائق على انتهاء الامتحان.`,
     mTitle: "اختبار تجريبي", mIntro: "180 سؤالاً في 240 دقيقة. يبدأ الاختبار بدراسات الحالة، وفيه استراحتان مدة كل منهما 10 دقائق. القسم المغلق لا يُعاد فتحه. تتوقف ساعة الاختبار أثناء الاستراحة.",
     device: "للحصول على أفضل تجربة استخدم جهازاً لوحياً أو كمبيوتر.", begin: "ابدأ الاختبار التجريبي", resume: "استكمل الاختبار", history: "اختباراتك التجريبية", started: "البداية", score: "النتيجة", status: { in_progress: "جارٍ", on_break: "استراحة", submitted: "تم التسليم", expired: "انتهى الوقت" }, view: "عرض",
     secCase: "دراسات الحالة", secInd: "الأسئلة", section: (n) => "القسم " + n, scenario: "السيناريو", prev: "السابق", flag: "علامة", navigator: "التنقل", reviewBtn: "مراجعة القسم", clear: "مسح الإجابة", saved: "تم الحفظ", savingNow: "جارٍ الحفظ…", offline: "انقطع الاتصال. سيتم حفظ إجاباتك عند عودته.",
@@ -244,6 +244,9 @@ const dateText = (iso) => new Date(iso).toLocaleDateString(S.lang === "ar" ? "ar
 const t = (k, ...a) => { const v = T[S.lang][k]; return typeof v === "function" ? v(...a) : v; };
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// A timer names itself to screen readers in visible-to-them text: an aria-label on a plain span
+// replaced the time itself, so before 30 December 2026 a screen reader heard "Time left" with no time.
+const timerHtml = (id, ms, low) => `<span class="timer${low ? " low" : ""}" id="${id}"><span class="sr-only">${t("timeLeft")}: </span><span class="tv">${fmt(ms)}</span></span>`;
 const fmt = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h ? h + ":" : "") + String(m).padStart(2, "0") + ":" + String(x).padStart(2, "0"); };
 // Arabic names of the outline's domains and tasks (the blueprint holds the English names).
 const NAMES_AR = {"People": "الأفراد", "Process": "العمليات", "Business Environment": "بيئة الأعمال", "Develop a common vision": "تطوير رؤية مشتركة", "Manage conflicts": "إدارة الخلافات", "Lead the project team": "قيادة فريق المشروع", "Engage stakeholders": "إشراك أصحاب المصلحة", "Align stakeholder expectations": "مواءمة توقعات أصحاب المصلحة", "Manage stakeholder expectations": "إدارة توقعات أصحاب المصلحة", "Help ensure knowledge transfer": "المساعدة في ضمان نقل المعرفة", "Plan and manage communication": "تخطيط التواصل وإدارته", "Develop an integrated project management plan and plan delivery": "إعداد خطة متكاملة لإدارة المشروع وتخطيط التسليم", "Develop and manage project scope": "إعداد نطاق المشروع وإدارته", "Help ensure value-based delivery": "المساعدة في ضمان تسليم قائم على القيمة", "Plan and manage resources": "تخطيط الموارد وإدارتها", "Plan and manage procurement": "تخطيط المشتريات وإدارتها", "Plan and manage finance": "تخطيط الشؤون المالية وإدارتها", "Plan and optimize quality of products/deliverables": "تخطيط جودة المنتجات والمخرجات وتحسينها", "Plan and manage schedule": "تخطيط الجدول الزمني وإدارته", "Evaluate project status": "تقييم حالة المشروع", "Manage project closure": "إدارة إغلاق المشروع", "Define and establish project governance": "تحديد حوكمة المشروع وإرساؤها", "Plan and manage project compliance": "تخطيط امتثال المشروع وإدارته", "Manage and control changes": "إدارة التغييرات وضبطها", "Remove impediments and manage issues": "إزالة العوائق وإدارة المشكلات", "Plan and manage risk": "تخطيط المخاطر وإدارتها", "Continuous improvement": "التحسين المستمر", "Support organizational change": "دعم التغيير المؤسسي", "Evaluate external business environment changes": "تقييم التغيرات في بيئة الأعمال الخارجية"};
@@ -748,7 +751,7 @@ async function practiceRunView() {
     S.practice = null; return;
   }
   if (!p.q) { p.q = await api("GET", `/practice/sessions/${p.session.id}/questions/${p.i}`); p.started = Date.now(); }
-  const head = `<div class="examhead"><span class="grow">${t("ofq", p.i, p.session.questionCount)}</span>${p.q.taskName ? `<span class="tag">${esc(trName(p.q.taskName))}</span>` : ""}${p.deadline ? `<span class="timer" id="ptimer">${fmt(p.deadline - Date.now())}</span>` : ""}</div><div class="progress"><i style="width:${Math.round(((p.i - 1) / p.session.questionCount) * 100)}%"></i></div>`;
+  const head = `<div class="examhead"><span class="grow">${t("ofq", p.i, p.session.questionCount)}</span>${p.q.taskName ? `<span class="tag">${esc(trName(p.q.taskName))}</span>` : ""}${p.deadline ? timerHtml("ptimer", p.deadline - Date.now(), p.deadline - Date.now() < 60000) : ""}</div><div class="progress"><i style="width:${Math.round(((p.i - 1) / p.session.questionCount) * 100)}%"></i></div>`;
   if (p.fb) {
     const ar = S.lang === "ar";
     const coachBox = `<details id="coach" style="margin:8px 0"><summary style="cursor:pointer;color:var(--primary);font-weight:600">💬 ${ar ? "اسأل المدرب عن السؤال ده" : "Ask the coach about this question"}</summary><div id="coachlog" style="margin-top:8px"></div><div class="row" style="gap:6px;margin-top:6px"><input id="coachq" maxlength="500" style="flex:1" placeholder="${ar ? "مثلًا: ليه إجابتي غلط؟" : "e.g. Why is my answer wrong?"}"><button class="btn small" id="coachsend">${ar ? "إرسال" : "Send"}</button></div><p class="muted" style="font-size:12px">${ar ? "الردود مبنية على شرح السؤال المراجَع فقط." : "Replies are based only on this question's reviewed explanation."}</p></details>`;
@@ -796,7 +799,7 @@ async function practiceRunView() {
       }
     }));
   }
-  if (p.deadline) S.timers.push(setInterval(() => { const el = $("#ptimer"); if (el) { el.textContent = fmt(p.deadline - Date.now()); el.classList.toggle("low", p.deadline - Date.now() < 60000); } if (Date.now() > p.deadline && !p.fb) render(); }, 1000));
+  if (p.deadline) S.timers.push(setInterval(() => { const el = $("#ptimer"); if (el) { el.querySelector(".tv").textContent = fmt(p.deadline - Date.now()); el.classList.toggle("low", p.deadline - Date.now() < 60000); } if (Date.now() > p.deadline && !p.fb) render(); }, 1000));
 }
 // Answer controls for every type. onChange gets the answer in the API's string form.
 function bindOptions(q, initial, onChange) {
@@ -909,7 +912,7 @@ async function examView() {
   if (remaining() <= 0 && ex.status.status === "in_progress") await refreshStatus();
   const st = ex.status;
   if (st.status === "submitted" || st.status === "expired") { if (st.status === "expired") flash("err", t("expiredMsg")); location.hash = "#result/" + ex.id; return; }
-  const timer = `<span class="timer${remaining() < 300000 ? " low" : ""}" id="timer" aria-label="${t("timeLeft")}">${fmt(remaining())}</span>`;
+  const timer = timerHtml("timer", remaining(), remaining() < 300000);
   const sections = st.sections;
   const last = st.currentSection === sections.length - 1;
 
@@ -969,10 +972,23 @@ function gridHtml(qs) {
   return `<div class="grid">${qs.map((q, i) => `<button class="cell${(ex.answers[q.ordinal] || []).length ? " done" : ""}${ex.flags.has(q.ordinal) ? " flag" : ""}${i === ex.i ? " current" : ""}" data-go="${i}" aria-label="${esc(t("cellLabel", q.ordinal, (ex.answers[q.ordinal] || []).length > 0, ex.flags.has(q.ordinal)))}"${i === ex.i ? ' aria-current="true"' : ""}>${q.ordinal}</button>`).join("")}</div>`;
 }
 function bindGrid() { document.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => { S.exam.i = Number(b.dataset.go); S.exam.mode = "question"; render(); })); }
+// Sighted candidates see the clock turn red at 5 minutes; screen-reader users now hear it too,
+// once at 5 minutes and once at 1 minute, in the interface language (WCAG 4.1.3).
+function warnTime(left) {
+  const ex = S.exam; if (!ex || ex.status.status !== "in_progress") return;
+  const level = left <= 60000 ? 1 : left <= 300000 ? 5 : 0;
+  if (!level || ex.warned === level || (ex.warned && ex.warned < level)) return;
+  ex.warned = level;
+  const live = $("#timelive"); if (!live) return;
+  const text = t("warnTime", Math.max(1, Math.ceil(left / 60000)));
+  live.textContent = text;
+  setTimeout(() => { if (live.textContent === text) live.textContent = ""; }, 10000);
+}
 function startClock() {
   S.timers.push(setInterval(async () => {
     const el = $("#timer"); const left = remaining();
-    if (el) { el.textContent = fmt(left); el.classList.toggle("low", left < 300000); }
+    if (el) { el.querySelector(".tv").textContent = fmt(left); el.classList.toggle("low", left < 300000); }
+    warnTime(left);
     if (left <= 0) { clearTimers(); await refreshStatus(); render(); }
   }, 500));
 }

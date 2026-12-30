@@ -454,6 +454,23 @@ describe('candidate app in a browser', { skip: configured ? false : 'PGDATABASE 
     await page.click('#resume');
     await page.waitForSelector('text=Question 1 of 180');
     assert.equal(await page.getAttribute('.opt[data-opt] >> nth=1', 'aria-checked'), 'true');
+
+    // The clock tells screen readers the time itself (before 30 December 2026 an aria-label made
+    // them say only "Time left"), and they hear the 5-minute and 1-minute warnings sighted
+    // candidates get from the red clock.
+    assert.equal(await page.getAttribute('#timer', 'aria-label'), null);
+    assert.equal(await page.textContent('#timer .sr-only'), 'Time left: ');
+    assert.match(await page.textContent('#timer .tv'), /^\d+:\d\d:\d\d$/);
+    assert.equal(await page.getAttribute('#timelive', 'role'), 'status');
+    assert.equal((await page.textContent('#timelive'))?.trim(), '');
+    const setLeft = (ms: number) => page.evaluate(`S.exam.status.remainingMs = ${ms}; S.exam.synced = Date.now();`);
+    await setLeft(4.5 * 60000);
+    await page.waitForFunction(() => document.querySelector('#timelive')?.textContent === '5 minutes left in the exam.');
+    assert.match(await page.getAttribute('#timer', 'class'), /\blow\b/);
+    await setLeft(50000);
+    await page.waitForFunction(() => document.querySelector('#timelive')?.textContent === '1 minute left in the exam.');
+    await setLeft(3 * 3600000); // back to plenty of time so the attempt does not expire in the page
+    await page.waitForFunction(() => !document.querySelector('#timer')?.classList.contains('low'));
   });
 
   it('fits a phone screen: no sideways scrolling on the main screens or in the exam', async () => {
