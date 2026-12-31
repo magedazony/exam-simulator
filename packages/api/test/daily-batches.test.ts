@@ -18,7 +18,7 @@ const html = readFileSync(`${ROOT}packages/admin-web/index.html`, 'utf8');
 const gridToDrafts = new Function(html.slice(html.indexOf('function gridToDrafts'), html.indexOf('/** Case studies from a sheet')) + '; return gridToDrafts;')() as (g: unknown[][]) => Json[];
 
 const dir = `${ROOT}content/daily/`;
-const files = existsSync(dir) ? readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}\.xlsx$/.test(f)).sort() : [];
+const files = existsSync(dir) ? readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}(-extra)?\.xlsx$/.test(f)).sort() : [];
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
 
 describe('daily question batches', () => {
