@@ -36,7 +36,8 @@ export async function loadDailyBatches(opts: {
   // stem) with an improved version, e.g. rebalanced options, and publishes it. A -revise row never creates
   // a question: one worded almost like an existing question (a typo) is rejected, one like nothing in this
   // database (a bank it was never loaded from) is skipped, and one that moves the answer key is rejected.
-  const files = readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}(-revise)?\.xlsx$/.test(f)).sort();
+  // YYYY-MM-DD-extra.xlsx is a second batch of new questions on the same day (loaded like YYYY-MM-DD.xlsx).
+  const files = readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}(-revise|-extra)?\.xlsx$/.test(f)).sort();
   if (files.length === 0) return [];
   const done = new Set((await store.dailyBatchesLoaded()));
   const todo = files.filter((f) => !done.has(f));
