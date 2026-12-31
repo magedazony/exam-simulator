@@ -523,6 +523,34 @@ describe('candidate app in a browser', { skip: configured ? false : 'PGDATABASE 
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
   });
 
+  // WCAG 2.4.2 and 2.4.3: every screen used to keep the same tab title, and after a section link
+  // was clicked the page was redrawn under it, so focus fell back to the top of the document and a
+  // screen reader announced nothing about the new screen.
+  it('names each screen in the tab title, moves focus to its heading and labels the sections in Arabic', async () => {
+    await page.goto(`${base}/app`);
+    await signIn();
+    await page.waitForSelector('nav a[href="#tips"]');
+    await page.click('nav a[href="#tips"]');
+    await page.waitForSelector('details.tips');
+    const tipsTitle = await page.locator('main h1').innerText();
+    assert.ok((await page.title()).startsWith(`${tipsTitle} | `), await page.title());
+    assert.equal(await page.evaluate(() => document.activeElement === document.querySelector('main h1')), true, 'focus moves to the new heading');
+    await page.click('nav a[href="#settings"]');
+    await page.waitForSelector('#export');
+    const settingsTitle = await page.locator('main h1').innerText();
+    assert.ok((await page.title()).startsWith(`${settingsTitle} | `), await page.title());
+    assert.equal(await page.evaluate(() => document.activeElement === document.querySelector('main h1')), true);
+    const startLang = await page.evaluate(() => document.documentElement.lang);
+    await page.click('[data-act="lang"]');
+    await page.waitForFunction((h) => document.querySelector('main h1')?.textContent !== h, settingsTitle);
+    const lang = await page.evaluate(() => document.documentElement.lang);
+    assert.notEqual(lang, startLang);
+    assert.equal(await page.getAttribute('nav.tabs', 'aria-label'), lang === 'ar' ? 'الأقسام' : 'Sections');
+    assert.ok((await page.title()).startsWith(`${await page.locator('main h1').innerText()} | `), 'the title follows the language');
+    await page.click('[data-act="lang"]');
+    await page.waitForFunction((l) => document.documentElement.lang === l, startLang);
+  });
+
   it('downloads the candidate\'s own data from Settings', async () => {
     await page.goto(`${base}/app`);
     await signIn();

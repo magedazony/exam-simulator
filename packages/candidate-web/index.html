@@ -51,6 +51,7 @@ nav.tabs a[aria-current="page"] { color: var(--primary); border-bottom-color: va
 @media (max-width: 480px) { nav.tabs { padding: 0 4px; gap: 0; } nav.tabs a { padding: 10px 9px; } }
 main { flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
 h1 { font-size: 22px; margin: 0; text-wrap: balance; }
+h1[tabindex="-1"]:focus { outline: none; }
 h2 { font-size: 17px; margin: 0; text-wrap: balance; }
 p { margin: 0; }
 .muted { color: var(--muted); font-size: 14px; }
@@ -296,6 +297,7 @@ function isStaff() {
 }
 function shell(body, opts = {}) {
   const route = (location.hash.slice(1) || "home").split(/[/?]/)[0];
+  const onHeading = !!document.activeElement?.matches?.("#app main h1"); // a repaint keeps focus on the heading
   const msg = S.flash ? `<p class="msg ${S.flash.kind}" role="status">${esc(S.flash.text)}</p>` : "";
   S.flash = null;
   const dark = getComputedStyle(document.documentElement).colorScheme.includes("dark");
@@ -306,8 +308,14 @@ function shell(body, opts = {}) {
       ${S.access && !opts.exam ? `<a href="#notifications" class="btn small" aria-label="${t("notifications")}" title="${t("notifications")}">🔔${unread}</a>` : ""}
       ${S.access && !opts.exam && isStaff() ? `<a href="/admin" class="btn small">${S.lang === "ar" ? "🛠 لوحة الأدمن" : "🛠 Admin"}</a>` : ""}
       ${S.access && !opts.exam ? `<button class="small" data-act="signout">${t("signOut")}</button>` : ""}</header>
-    ${S.access && !opts.exam ? `<nav class="tabs" aria-label="Sections">${tabs.map(([id, n]) => `<a href="#${id}"${route === id ? ' aria-current="page"' : ""}>${n}</a>`).join("")}</nav>` : ""}
+    ${S.access && !opts.exam ? `<nav class="tabs" aria-label="${S.lang === "ar" ? "الأقسام" : "Sections"}">${tabs.map(([id, n]) => `<a href="#${id}"${route === id ? ' aria-current="page"' : ""}>${n}</a>`).join("")}</nav>` : ""}
     <main>${msg}${body}</main>`;
+  // Name the screen in the tab title, and after moving to another screen put focus on its
+  // heading: the link that was clicked has just been redrawn away, so focus would otherwise
+  // fall back to the top of the page and a screen reader would not hear where it landed.
+  const h1 = $("#app main h1");
+  document.title = h1 && h1.textContent.trim() ? `${h1.textContent.trim()} | ${t("brand")}` : t("brand");
+  if ((S.focusHeading || onHeading) && h1) { S.focusHeading = false; h1.tabIndex = -1; h1.focus({ preventScroll: true }); }
 }
 document.addEventListener("click", async (e) => {
   const el = e.target.closest("[data-act]"); if (!el) return;
@@ -1927,6 +1935,8 @@ async function courseCertView(token) {
 async function render() {
   S.seq = (S.seq || 0) + 1;
   clearTimers();
+  if (S.shownHash !== undefined && S.shownHash !== location.hash) S.focusHeading = true;
+  S.shownHash = location.hash;
   const [route, arg] = location.hash.slice(1).split("?")[0].split("/");
   if (route === "verify") return verifyEmail();
   if (route === "verify-cert") return await verifyCertificate(arg);
