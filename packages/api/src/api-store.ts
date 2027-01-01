@@ -629,8 +629,9 @@ export class ApiStore extends PsqlStore {
     return Number(await this.run(`SELECT online_now(${ts(now)});`));
   }
 
-  async findUsers(query: string, sort = 'newest'): Promise<Array<Record<string, unknown>>> {
-    return await this.one(`SELECT admin_find_users(${lit.text(query)}, ${lit.text(sort)});`) ?? [];
+  /** Accounts for the admin list; access is worked out at `now` (the application's clock). */
+  async findUsers(query: string, sort: string, now: string): Promise<Array<Record<string, unknown>>> {
+    return await this.one(`SELECT admin_find_users(${lit.text(query)}, ${lit.text(sort)}, ${ts(now)});`) ?? [];
   }
 
   async setRoles(userId: string, actorId: string, roles: string[]): Promise<void> {

@@ -14,8 +14,13 @@ export const ALL_TYPES = ['single', 'multiple', ...NEW_TYPES] as const;
 
 const NUMBER = /^-?\d{1,15}(\.\d{1,6})?$/;
 
+// Arabic keyboards type Arabic-Indic digits (٠-٩), the Arabic decimal separator (٫) and the
+// Arabic thousands separator (٬); Persian and Urdu keyboards type the extended digits (۰-۹).
+// Before 1 January 2027 "١٬٢٥٠" was rejected while "1,250" was accepted.
 export function parseNumber(text: string): number | null {
-  const t = text.trim().replace(/,/g, '').replace('٫', '.').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  const t = text.trim().replace(/[,٬]/g, '').replace('٫', '.')
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
   return NUMBER.test(t) ? Number(t) : null;
 }
 

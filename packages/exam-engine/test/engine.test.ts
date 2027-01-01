@@ -277,7 +277,7 @@ describe('answer-key protection (acceptance A5)', () => {
 });
 
 describe('new question types', async () => {
-  const { answerProblem, isCorrectAnswer, scoreQuestion, toCandidateQuestion, isScorable } = await import('../src/index.ts');
+  const { answerProblem, isCorrectAnswer, scoreQuestion, toCandidateQuestion, isScorable, parseNumber } = await import('../src/index.ts');
   const base = { id: 'q', versionId: 'v', status: 'published' as const, domainId: 'PEOPLE', taskId: 'PEOPLE-1', approach: 'agile' as const, difficulty: 'medium' as const, stem: 's' };
   const opt = (id: string, extra: Record<string, unknown> = {}) => ({ id, text: id.toUpperCase(), isCorrect: false, ...extra });
 
@@ -311,6 +311,10 @@ describe('new question types', async () => {
     assert.equal(isCorrectAnswer(q, ['1,250,000']), true);
     assert.equal(isCorrectAnswer(q, ['1250001']), true);
     assert.equal(isCorrectAnswer(q, ['١٢٥٠٠٠٠']), true);
+    assert.equal(isCorrectAnswer(q, ['١٬٢٥٠٬٠٠٠']), true, 'Arabic thousands separator');
+    assert.equal(isCorrectAnswer(q, ['۱۲۵۰۰۰۰']), true, 'Persian/Urdu digits');
+    assert.equal(answerProblem(q, ['١٬٢٥٠٬٠٠٠']), null);
+    assert.equal(parseNumber('٠٫٨٥'), 0.85);
     assert.equal(isCorrectAnswer(q, ['1250002']), false);
     assert.equal(answerProblem(q, ['abc']), 'invalid_option');
   });

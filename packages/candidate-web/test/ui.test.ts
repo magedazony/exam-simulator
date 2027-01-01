@@ -305,6 +305,44 @@ describe('candidate app in a browser', { skip: configured ? false : 'PGDATABASE 
     await run(num, []);
     assert.ok(await page.$('#qtest #numans'));
     await cleanup();
+    // Text the server cannot read as a number used to be sent anyway. In the mock exam the
+    // server's 422 looked like a lost connection: "Connection lost" and a retry every 3 seconds,
+    // forever, and the answer was never saved. Now the candidate is told at once and nothing is sent.
+    await page.evaluate((q: any) => {
+      const box = document.createElement('div'); box.id = 'qtest'; document.body.appendChild(box);
+      box.innerHTML = (window as any).questionHtml(q, [], false, null);
+      (window as any).numGot = [];
+      (window as any).bindOptions(q, [], (s: string[]) => (window as any).numGot.push(s));
+    }, num);
+    await page.fill('#qtest #numans', '15%');
+    await page.waitForSelector('#qtest #numhint:not([hidden])');
+    assert.match(await page.textContent('#qtest #numhint'), /Type digits only[\s\S]*not saved yet/);
+    assert.equal(await page.$eval('#qtest #numans', (el: Element) => el.getAttribute('aria-invalid')), 'true');
+    assert.equal(await page.$eval('#qtest #numans', (el: Element) => el.getAttribute('aria-describedby')), 'numhint');
+    assert.deepEqual(await page.evaluate('numGot'), [], 'an unreadable number is not sent');
+    // Arabic digits with the Arabic thousands separator are a number.
+    await page.fill('#qtest #numans', '١٬٢٥٠');
+    await page.waitForSelector('#qtest #numhint[hidden]', { state: 'attached' });
+    assert.equal(await page.$eval('#qtest #numans', (el: Element) => el.getAttribute('aria-invalid')), 'false');
+    assert.deepEqual(await page.evaluate('numGot'), [['١٬٢٥٠']]);
+    await cleanup();
+    // A refusal from the server is not a lost connection and is not retried.
+    const refused = await page.evaluate(`(async () => {
+      const box = document.createElement('div'); box.id = 'qtest'; box.innerHTML = '<span id="saving"></span>'; document.body.appendChild(box);
+      const realApi = window.api; let calls = 0;
+      window.api = async () => { calls++; throw new ApiError(422, { title: 'Invalid answer', code: 'invalid_option' }); };
+      const keep = S.exam;
+      S.exam = { id: 'x', status: { remainingMs: 1000 }, synced: Date.now(), section: { questions: [{ ordinal: 3 }] }, i: 0, answers: { 3: ['15%'] }, flags: new Set(), seq: 1, pending: new Map(), rejected: new Map(), offline: false };
+      await save(3);
+      await new Promise((r) => setTimeout(r, 3500));
+      const out = { offline: S.exam.offline, pending: S.exam.pending.size, calls, text: document.getElementById('saving').textContent };
+      window.api = realApi; S.exam = keep; box.remove();
+      return out;
+    })()`) as any;
+    assert.equal(refused.offline, false, 'not shown as offline');
+    assert.equal(refused.pending, 0);
+    assert.equal(refused.calls, 1, 'not retried');
+    assert.match(refused.text, /^This answer was not saved: Invalid answer/);
     const nr = await run(num, ['1200000'], true, { correct: false, correctAnswer: ['1250000'], explanation: { options: [] } });
     assert.match(nr.html, /1250000/);
     await cleanup();
