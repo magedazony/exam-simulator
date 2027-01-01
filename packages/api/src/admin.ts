@@ -824,7 +824,7 @@ export function adminRoutes({ store, blueprintCode, exhibitUrl, now, trialDays =
   add('GET', '/admin/users', ROLES.admins, async (c) => {
     const sort = c.query.get('sort') ?? 'newest';
     if (!['newest', 'oldest', 'last_sign_in', 'email', 'active'].includes(sort)) throw invalid('sort', 'must be newest, oldest, last_sign_in, email or active');
-    return { status: 200, body: { items: await store.findUsers((c.query.get('q') ?? '').slice(0, 100), sort), onlineNow: await store.onlineNow(now()) } };
+    return { status: 200, body: { items: await store.findUsers((c.query.get('q') ?? '').slice(0, 100), sort, now()), onlineNow: await store.onlineNow(now()) } };
   });
 
   // A ready-to-use account for someone to try the app: the email is already
@@ -867,7 +867,7 @@ export function adminRoutes({ store, blueprintCode, exhibitUrl, now, trialDays =
     }
     const id = uuid(c.params.userId);
     await run(async () => await store.setRoles(id, c.claims.sub, roles as string[]));
-    return { status: 200, body: (await store.findUsers('')).find((u) => u.id === id) ?? { id } };
+    return { status: 200, body: (await store.findUsers('', 'newest', now())).find((u) => u.id === id) ?? { id } };
   });
 
   add('POST', '/admin/users/:userId/mfa-reset', ROLES.admins, async (c) => {
@@ -889,7 +889,7 @@ export function adminRoutes({ store, blueprintCode, exhibitUrl, now, trialDays =
     if (status !== 'active' && status !== 'disabled') throw invalid('status', 'must be active or disabled');
     const id = uuid(c.params.userId);
     await run(async () => await store.adminSetUserStatus(id, c.claims.sub, status));
-    return { status: 200, body: (await store.findUsers('')).find((u) => u.id === id) ?? { id, status } };
+    return { status: 200, body: (await store.findUsers('', 'newest', now())).find((u) => u.id === id) ?? { id, status } };
   });
 
   // Ends all current and future paid access now (payment records are kept).
