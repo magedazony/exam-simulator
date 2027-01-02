@@ -37,8 +37,8 @@ Errors: `{ "error": "<code>", "message": "...", "field"?: "..." }` with appropri
 | GET | `/me/readiness` | `{ score: 0–100 }` |
 | GET | `/me/mastery` | Task mastery rows, sorted weakest first |
 | GET | `/me/spaced-reviews/due` | `{ count }` of questions overdue for spaced review |
-| GET | `/me/study-plan?weekStart=YYYY-MM-DD` | Weekly study plan (auto-generates if missing) |
-| POST | `/me/study-plan/refresh` | Force regenerate current week's plan |
+| GET | `/me/study-plan?weekStart=YYYY-MM-DD` | Weekly study plan (auto-generates if missing); without `weekStart` the week starts on the server's date (UTC) |
+| POST | `/me/study-plan/refresh` | Force regenerate current week's plan; optional body `{ "weekStart": "YYYY-MM-DD" }` is the candidate's own date, within a day of the server's (422 otherwise) |
 | GET | `/me/analytics?dimension=domain\|task\|approach\|difficulty\|type` | Analytics rows |
 | GET | `/me/analytics/domains` | Per-domain accuracy + mastery score |
 | GET | `/me/analytics/difficulty` | Per-difficulty accuracy |

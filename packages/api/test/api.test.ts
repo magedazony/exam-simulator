@@ -813,6 +813,22 @@ describe('HTTP API', { skip: configured ? false : 'PGDATABASE is not set; see sc
     const plan = await call('POST', '/me/study-plan/refresh', { token: tk });
     assert.ok(Array.isArray(plan.body.days) && plan.body.days.length === 7);
     assert.ok(plan.body.focusAreas.length <= 3);
+    // The week starts on the application's clock, and on the candidate's own date when the app sends
+    // it: at 01:00 in Cairo it is still the day before in UTC, so the plan used to start a day early
+    // and mark yesterday as today. A date more than a day from the server's is refused, and a
+    // weekStart that is not a date is a 422, not a server error.
+    const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+    assert.equal(plan.body.days[0].day, day(clock.t));
+    const local = await call('POST', '/me/study-plan/refresh', { token: tk, body: { weekStart: day(clock.t + 24 * 60 * MIN) } });
+    assert.equal(local.status, 200);
+    assert.equal(local.body.days[0].day, day(clock.t + 24 * 60 * MIN));
+    assert.equal((await call('GET', `/me/study-plan?weekStart=${day(clock.t + 24 * 60 * MIN)}`, { token: tk })).body.days[0].day, day(clock.t + 24 * 60 * MIN));
+    for (const bad of [day(clock.t + 3 * 24 * 60 * MIN), 'soon', '2026-02-30']) {
+      const r = await call('POST', '/me/study-plan/refresh', { token: tk, body: { weekStart: bad } });
+      assert.equal(r.status, 422, bad);
+      assert.equal(r.body.errors[0].field, 'weekStart');
+    }
+    assert.equal((await call('GET', '/me/study-plan?weekStart=soon', { token: tk })).status, 422);
   });
 
   it('answers every study-tool endpoint without a server error, after practice and a finished mock', async () => {

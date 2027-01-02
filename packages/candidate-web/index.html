@@ -1623,9 +1623,11 @@ async function caseStudyView(id) {
 async function studyPlanView() {
   const seq = S.seq;
   shell(`<h1>${t("studyPlan")}</h1><p class="muted">⏳</p>`);
-  const today = new Date().toISOString().slice(0, 10);
+  // The candidate's own date, not UTC: just after midnight in Cairo it is still yesterday in UTC.
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   // The plan is refreshed every visit so it follows the latest answers.
-  const plan = await api("POST", "/me/study-plan/refresh").catch(() => api("GET", `/me/study-plan?weekStart=${today}`).catch(() => null));
+  const plan = await api("POST", "/me/study-plan/refresh", { weekStart: today }).catch(() => api("GET", `/me/study-plan?weekStart=${today}`).catch(() => null));
   const ar = S.lang === "ar";
   const L = ar
     ? { adaptive_practice: "تدريب تكيّفي على نقاط ضعفك", spaced_review: "مراجعة متباعدة للأسئلة المستحقة", light_practice: "تدريب خفيف", full_domain_practice: "تدريب مركّز على أضعف المهام", mock_simulation: "اختبار تجريبي كامل", review_mistakes: "مراجعة أخطائك", rest_or_light: "راحة أو مراجعة خفيفة", practice: "تدريب", focus: "نقاط تركيزك هذا الأسبوع", noFocus: "لسه مفيش بيانات كفاية. ابدأ بتدريب تكيّفي عشان المحاكي يعرف مستواك.", daysLeft: "يوم على الامتحان", due: "سؤال مستحق للمراجعة", go: "ابدأ" }

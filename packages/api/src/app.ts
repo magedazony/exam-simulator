@@ -633,9 +633,25 @@ export function createApp(deps: AppDeps): ((req: IncomingMessage, res: ServerRes
     return { status: 200, body: { ok: true, classified: rows.length } };
   });
 
+  /**
+   * The first day of a study plan: the application's date (UTC) unless the app sends the
+   * candidate's own date. At 01:00 in Cairo it is still the day before in UTC, so without
+   * the candidate's date the plan started a day early and marked yesterday as today.
+   * A refresh accepts only a date within a day of the server's, which covers every time zone.
+   */
+  const planWeekStart = (requested: unknown, nearToday: boolean): string => {
+    const today = new Date(deps.now()).toISOString().slice(0, 10);
+    if (requested === undefined || requested === null || requested === '') return today;
+    const text = String(requested);
+    const ms = /^\d{4}-\d{2}-\d{2}$/.test(text) ? Date.parse(`${text}T00:00:00Z`) : NaN;
+    if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== text) throw invalid('weekStart', 'must be a date, like 2026-11-17');
+    if (nearToday && Math.abs(ms - Date.parse(`${today}T00:00:00Z`)) > 86_400_000) throw invalid('weekStart', 'must be the current date where you are');
+    return text;
+  };
+
   /** GET /me/study-plan?weekStart=2026-11-17 — current week study plan */
   add('GET', '/me/study-plan', async (c) => {
-    const weekStart = c.query.get('weekStart') ?? new Date().toISOString().slice(0, 10);
+    const weekStart = planWeekStart(c.query.get('weekStart'), false);
     // Try existing; generate if missing
     let plan = await store.currentStudyPlan(c.claims.sub, weekStart);
     if (!plan) {
@@ -646,7 +662,8 @@ export function createApp(deps: AppDeps): ((req: IncomingMessage, res: ServerRes
 
   /** POST /me/study-plan/refresh — force regenerate study plan for current week */
   add('POST', '/me/study-plan/refresh', async (c) => {
-    const weekStart = new Date().toISOString().slice(0, 10);
+    const body = (c.body && typeof c.body === 'object' ? c.body : {}) as { weekStart?: unknown };
+    const weekStart = planWeekStart(body.weekStart ?? c.query.get('weekStart'), true);
     const plan = await store.generateStudyPlan(c.claims.sub, weekStart);
     return { status: 200, body: plan };
   });

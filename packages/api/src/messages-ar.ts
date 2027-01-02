@@ -76,6 +76,8 @@ export const AR_MESSAGES: Record<string, string> = {
   'The code is not valid or was already used': 'الرمز غير صحيح أو استُخدم من قبل',
   // practice and exams
   'No questions match these filters': 'لا توجد أسئلة تطابق هذه الاختيارات',
+  'must be a date, like 2026-11-17': 'يجب أن يكون تاريخًا، مثل 2026-11-17',
+  'must be the current date where you are': 'يجب أن يكون تاريخ اليوم في مكانك',
   'This question was already answered': 'تمت الإجابة عن هذا السؤال من قبل',
   'Finish your current mock exam first': 'أنهِ اختبارك التجريبي الحالي أولاً',
   'This section is not open': 'هذا القسم غير مفتوح',

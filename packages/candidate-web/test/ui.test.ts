@@ -671,6 +671,30 @@ describe('candidate app in a browser', { skip: configured ? false : 'PGDATABASE 
     await ctx.close();
   });
 
+  it("starts the study plan on the candidate's own date, not the UTC date", async () => {
+    // At 01:30 in Cairo it is still the day before in UTC. Before 2 January 2027 the plan started
+    // on the server's UTC date, so from midnight to 2 a.m. (3 a.m. in summer) it began with
+    // yesterday and marked yesterday as today.
+    const ctx = await browser.newContext({ viewport: { width: 900, height: 1000 }, locale: 'en-GB', timezoneId: 'Africa/Cairo' });
+    const p = await ctx.newPage();
+    const utcDay = new Date().toISOString().slice(0, 10);
+    const cairoDay = new Date(Date.parse(`${utcDay}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    await p.clock.setFixedTime(new Date(`${utcDay}T23:30:00Z`));
+    await p.goto(`${base}/app`);
+    await p.fill('#email', EMAIL);
+    await p.fill('#password', PASS);
+    await p.click('button[type=submit]');
+    await p.waitForSelector('nav.tabs');
+    await p.goto(`${base}/app#study-plan`);
+    await p.waitForSelector('main .card strong span.muted');
+    const days = await p.$$eval('main .card strong span.muted', (els) => els.map((e) => e.textContent));
+    assert.equal(days.length, 7);
+    assert.equal(days[0], cairoDay);
+    const marked = await p.$$eval('main .card[style*="border-left"] strong span.muted', (els) => els.map((e) => e.textContent));
+    assert.deepEqual(marked, [cairoDay]);
+    await ctx.close();
+  });
+
   it('shows results by domain and approach, and reports no script errors', async () => {
     await page.goto(`${base}/app`);
     await signIn();
